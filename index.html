@@ -35,7 +35,6 @@
       -webkit-tap-highlight-color: transparent;
       box-sizing: border-box;
     }
-
     body {
       background-color: #060609;
       color: #FFFFFF;
@@ -43,66 +42,28 @@
       overflow-x: hidden;
       user-select: none;
     }
-
-    /* Hide scrollbars cleanly */
-    .no-scrollbar::-webkit-scrollbar {
-      display: none;
-    }
-    .no-scrollbar {
-      -ms-overflow-style: none;
-      scrollbar-width: none;
-    }
-
-    /* Glassmorphism surfaces */
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
     .glass-panel {
       background: rgba(22, 22, 31, 0.84);
       backdrop-filter: blur(22px);
       -webkit-backdrop-filter: blur(22px);
       border: 1px solid rgba(255, 255, 255, 0.08);
     }
-
     .glass-nav {
       background: rgba(11, 11, 15, 0.92);
       backdrop-filter: blur(24px);
       -webkit-backdrop-filter: blur(24px);
       border-top: 1px solid rgba(255, 255, 255, 0.07);
     }
-
-    /* Animated Equalizer Bars */
-    @keyframes eqPulse1 {
-      0%, 100% { height: 5px; }
-      50% { height: 16px; }
-    }
-    @keyframes eqPulse2 {
-      0%, 100% { height: 14px; }
-      50% { height: 4px; }
-    }
-    @keyframes eqPulse3 {
-      0%, 100% { height: 7px; }
-      50% { height: 18px; }
-    }
-    @keyframes eqPulse4 {
-      0%, 100% { height: 12px; }
-      50% { height: 6px; }
-    }
-
+    @keyframes eqPulse1 { 0%, 100% { height: 5px; } 50% { height: 16px; } }
+    @keyframes eqPulse2 { 0%, 100% { height: 14px; } 50% { height: 4px; } }
+    @keyframes eqPulse3 { 0%, 100% { height: 7px; } 50% { height: 18px; } }
+    @keyframes eqPulse4 { 0%, 100% { height: 12px; } 50% { height: 6px; } }
     .eq-1 { animation: eqPulse1 0.75s ease-in-out infinite; }
     .eq-2 { animation: eqPulse2 0.6s ease-in-out infinite; }
     .eq-3 { animation: eqPulse3 0.85s ease-in-out infinite; }
     .eq-4 { animation: eqPulse4 0.7s ease-in-out infinite; }
-
-    /* Heart Pop Micro-interaction */
-    @keyframes heartBurst {
-      0% { transform: scale(1); }
-      45% { transform: scale(1.38); }
-      80% { transform: scale(0.92); }
-      100% { transform: scale(1); }
-    }
-    .heart-pop {
-      animation: heartBurst 0.32s cubic-bezier(0.175, 0.885, 0.32, 1.275);
-    }
-
-    /* Custom Range Scrubber */
     input[type="range"].scrubber {
       -webkit-appearance: none;
       appearance: none;
@@ -122,13 +83,8 @@
       background: #FFFFFF;
       box-shadow: 0 0 12px rgba(255, 46, 147, 0.9);
       cursor: pointer;
-      transition: transform 0.15s ease;
     }
-    input[type="range"].scrubber::-webkit-slider-thumb:hover {
-      transform: scale(1.25);
-    }
-
-    /* --- MOTEUR AUDIO INVISIBLE (Anti-Vidéo / Style Deezer pur) --- */
+    /* --- LECTEUR YOUTUBE TOTALEMENT INVISIBLE MAIS ACTIF --- */
     #videoHost {
       position: absolute !important;
       width: 1px !important;
@@ -140,24 +96,17 @@
       top: 0 !important;
       left: 0 !important;
     }
-    #videoBar {
-      display: none !important;
-    }
   </style>
-  <link rel="stylesheet" href="css/responsive.css" />
-  <link rel="stylesheet" href="css/player.css" />
 </head>
 <body class="min-h-screen flex justify-center">
 
-  <!-- ==================== MOBILE APP SHELL (MAX 480PX ON DESKTOP) ==================== -->
   <div id="appShell" class="relative w-full max-w-[480px] min-h-screen bg-[#0B0B0F] shadow-[0_0_60px_rgba(0,0,0,0.9)] flex flex-col overflow-hidden sm:border-x sm:border-white/[0.06]">
 
-    <!-- Ambient Dynamic Top Background Glow -->
+    <!-- Top Glow -->
     <div id="topAmbientGlow" class="pointer-events-none absolute -top-28 left-1/2 -translate-x-1/2 w-[420px] h-[360px] rounded-full opacity-35 blur-[100px] transition-all duration-1000" style="background: radial-gradient(circle, #A238FF 0%, #FF2E93 65%, transparent 100%);"></div>
 
-    <!-- ==================== STICKY TOP HEADER ==================== -->
+    <!-- Header -->
     <header class="sticky top-0 z-30 px-4 pt-4 pb-3 flex items-center justify-between bg-[#0B0B0F]/85 backdrop-blur-xl border-b border-white/[0.05]">
-      <!-- Brand Logo -->
       <div class="flex items-center gap-2.5">
         <div class="w-9 h-9 rounded-xl bg-gradient-to-tr from-[#A238FF] via-[#D936B8] to-[#FF2E93] p-[1.5px] shadow-lg shadow-purple-600/30">
           <div class="w-full h-full bg-[#0B0B0F]/35 backdrop-blur-sm rounded-[10.5px] flex items-center justify-center">
@@ -166,108 +115,69 @@
             </svg>
           </div>
         </div>
-        <div>
-          <span class="font-extrabold text-lg tracking-tight bg-gradient-to-r from-white via-purple-100 to-pink-200 bg-clip-text text-transparent">MyMusic</span>
-        </div>
+        <span class="font-extrabold text-lg tracking-tight bg-gradient-to-r from-white via-purple-100 to-pink-200 bg-clip-text text-transparent">MyMusic</span>
       </div>
 
-      <!-- Right Controls: Audio Engine Status Pill + Cloud Profile Avatar -->
       <div class="flex items-center gap-2">
-        <button onclick="openEngineModal()" class="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/[0.06] hover:bg-white/[0.11] border border-white/10 text-[11px] font-semibold text-white/90 transition active:scale-95" title="Moteur Audio & Compatibilité">
+        <button onclick="openEngineModal()" class="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/[0.06] hover:bg-white/[0.11] border border-white/10 text-[11px] font-semibold text-white/90 transition active:scale-95">
           <span class="w-2 h-2 rounded-full bg-emerald-400 shadow-[0_0_8px_#34d399]"></span>
-          <span>Audio HD • Sans Vidéo</span>
+          <span>YouTube Actif</span>
         </button>
-
-        <button onclick="openProfileModal()" class="relative w-9 h-9 rounded-full bg-gradient-to-tr from-[#A238FF]/30 to-[#FF2E93]/30 border border-white/15 flex items-center justify-center text-white hover:border-[#A238FF] transition active:scale-95" title="Profil & Synchronisation Cloud">
+        <button onclick="openProfileModal()" class="relative w-9 h-9 rounded-full bg-gradient-to-tr from-[#A238FF]/30 to-[#FF2E93]/30 border border-white/15 flex items-center justify-center text-white hover:border-[#A238FF] transition active:scale-95">
           <svg class="w-4 h-4 text-white/90" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
             <path stroke-linecap="round" stroke-linejoin="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
           </svg>
-          <!-- Cloud Sync Green Dot -->
-          <span class="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-emerald-400 border-2 border-[#0B0B0F]"></span>
         </button>
       </div>
     </header>
 
-    <!-- ==================== MAIN SCROLLABLE VIEWPORT ==================== -->
+    <!-- Main Viewport -->
     <main id="mainViewport" class="flex-1 overflow-y-auto px-4 pt-4 pb-44 space-y-6">
 
-      <!-- ==================== TAB 1: ACCUEIL ==================== -->
+      <!-- TAB 1: ACCUEIL -->
       <section id="view-home" class="space-y-6">
-        <!-- Greeting Header -->
         <div class="flex items-center justify-between">
           <div>
             <h1 id="greetingTitle" class="text-2xl font-extrabold tracking-tight text-white">Bonjour</h1>
-            <p class="text-xs text-[#8E8CA3] mt-0.5">Flux audio pur • Sans vidéo • Arrière-plan actif</p>
+            <p class="text-xs text-[#8E8CA3] mt-0.5">Musique YouTube • Sans affichage vidéo</p>
           </div>
         </div>
 
-        <!-- Hero Card: MON FLOW -->
-        <div class="relative overflow-hidden rounded-3xl p-5 bg-gradient-to-br from-[#2B124C] via-[#1C1230] to-[#16161F] border border-purple-500/25 shadow-xl shadow-purple-950/35">
-          <div class="absolute -right-10 -bottom-10 w-44 h-44 rounded-full bg-gradient-to-tr from-[#A238FF] to-[#FF2E93] opacity-30 blur-2xl pointer-events-none"></div>
-
+        <!-- Hero Flow -->
+        <div class="relative overflow-hidden rounded-3xl p-5 bg-gradient-to-br from-[#2B124C] via-[#1C1230] to-[#16161F] border border-purple-500/25 shadow-xl">
           <div class="relative z-10 flex items-center justify-between gap-4">
             <div class="space-y-2.5 flex-1">
-              <!-- Animated Waveform Pill -->
-              <div class="inline-flex items-center gap-2 px-2.5 py-1 rounded-full bg-white/10 border border-white/10">
-                <div class="flex items-end gap-[2.5px] h-3.5">
-                  <span class="w-[2.5px] bg-[#FF2E93] rounded-full eq-1"></span>
-                  <span class="w-[2.5px] bg-[#A238FF] rounded-full eq-2"></span>
-                  <span class="w-[2.5px] bg-cyan-400 rounded-full eq-3"></span>
-                  <span class="w-[2.5px] bg-[#FF2E93] rounded-full eq-4"></span>
-                </div>
-                <span class="text-[10px] font-bold uppercase tracking-wider text-fuchsia-200">Mon Flow</span>
-              </div>
-
-              <h2 class="text-xl font-extrabold text-white leading-tight">Ton mix infini personnalisé</h2>
-              <p class="text-xs text-white/70 leading-relaxed">Basé sur vos coups de cœur & radios automatiques</p>
-
-              <div class="pt-1">
-                <button onclick="startFlowMix()" class="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-gradient-to-r from-[#A238FF] to-[#FF2E93] text-white font-bold text-xs shadow-lg shadow-fuchsia-600/35 hover:opacity-95 active:scale-95 transition">
-                  <svg class="w-4 h-4 fill-current" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
-                  <span>Lancer le Flow</span>
-                </button>
-              </div>
+              <h2 class="text-xl font-extrabold text-white leading-tight">Mon Flow YouTube</h2>
+              <p class="text-xs text-white/70 leading-relaxed">Lecture instantanée de tes favoris et découvertes</p>
+              <button onclick="startFlowMix()" class="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-gradient-to-r from-[#A238FF] to-[#FF2E93] text-white font-bold text-xs shadow-lg active:scale-95 transition">
+                <svg class="w-4 h-4 fill-current" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+                <span>Lancer le Flow</span>
+              </button>
             </div>
-
-            <!-- Stacked Cover Art Visual -->
-            <div class="relative w-24 h-24 shrink-0">
-              <div class="absolute inset-0 rounded-2xl bg-gradient-to-tr from-[#A238FF] to-[#FF2E93] rotate-6 opacity-70"></div>
-              <img src="https://images.unsplash.com/photo-1614613535308-eb5fbd3d2c17?auto=format&fit=crop&w=300&q=80" alt="Mon Flow" class="relative w-24 h-24 rounded-2xl object-cover shadow-xl border border-white/20" onerror="this.src='https://placehold.co/300x300/2B124C/FFFFFF?text=FLOW'" />
-            </div>
+            <img src="https://images.unsplash.com/photo-1614613535308-eb5fbd3d2c17?auto=format&fit=crop&w=300&q=80" alt="Flow" class="w-24 h-24 rounded-2xl object-cover shadow-xl border border-white/20" />
           </div>
         </div>
 
-        <!-- Horizontal Carousel: ÉCOUTÉS RÉCEMMENT -->
+        <!-- Récents -->
         <div class="space-y-3">
-          <div class="flex items-center justify-between">
-            <h3 class="text-base font-bold text-white">Écoutés récemment</h3>
-            <span id="recentCountLabel" class="text-[11px] font-medium text-[#8E8CA3]">Historique</span>
-          </div>
-          <div id="recentCarousel" class="flex gap-3.5 overflow-x-auto no-scrollbar pb-1">
-            <!-- Populated dynamically by JS -->
-          </div>
+          <h3 class="text-base font-bold text-white">Écoutés récemment</h3>
+          <div id="recentCarousel" class="flex gap-3.5 overflow-x-auto no-scrollbar pb-1"></div>
         </div>
 
-        <!-- Vertical List: RECOMMANDATIONS POUR VOUS -->
+        <!-- Recommandations -->
         <div class="space-y-3">
-          <div class="flex items-center justify-between">
-            <h3 class="text-base font-bold text-white">Recommandations pour vous</h3>
-            <button onclick="playAllRecommendations()" class="text-xs font-semibold text-[#A238FF] hover:text-fuchsia-400 transition">Tout lire</button>
-          </div>
-          <div id="recommendationsList" class="space-y-2">
-            <!-- Populated dynamically by JS -->
-          </div>
+          <h3 class="text-base font-bold text-white">Titres disponibles</h3>
+          <div id="recommendationsList" class="space-y-2"></div>
         </div>
       </section>
 
-      <!-- ==================== TAB 2: RECHERCHE ==================== -->
+      <!-- TAB 2: RECHERCHE & LIEN YOUTUBE -->
       <section id="view-search" class="hidden space-y-5">
         <div>
           <h1 class="text-2xl font-extrabold text-white">Recherche</h1>
-          <p class="text-xs text-[#8E8CA3] mt-0.5">Explore par style ou recherche un titre audio</p>
+          <p class="text-xs text-[#8E8CA3] mt-0.5">Cherche un titre ou colle un lien YouTube direct</p>
         </div>
 
-        <!-- Search Input Bar -->
         <div class="relative">
           <svg class="w-5 h-5 text-[#8E8CA3] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
             <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35m0 0A7.5 7.5 0 104.5 4.5a7.5 7.5 0 0012.15 12.15z" />
@@ -275,1414 +185,388 @@
           <input
             id="searchInput"
             type="text"
-            placeholder="Artiste, titre, album, ambiance..."
+            placeholder="Titre, artiste ou colle un lien YouTube..."
             oninput="onSearchInput(this.value)"
-            class="w-full pl-11 pr-10 py-3.5 rounded-2xl bg-[#16161F] border border-white/10 focus:border-[#A238FF] focus:ring-2 focus:ring-[#A238FF]/25 text-sm text-white placeholder-[#8E8CA3] outline-none transition"
+            class="w-full pl-11 pr-10 py-3.5 rounded-2xl bg-[#16161F] border border-white/10 focus:border-[#A238FF] text-sm text-white placeholder-[#8E8CA3] outline-none transition"
           />
-          <button id="clearSearchBtn" onclick="clearSearchInput()" class="hidden absolute right-3 top-1/2 -translate-y-1/2 p-1 rounded-full bg-white/10 text-white/75 hover:text-white">
-            <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
-            </svg>
-          </button>
         </div>
 
-        <!-- Live API Ready Badge -->
-        <div id="pipedSearchBanner" class="hidden flex items-center justify-between px-3.5 py-2.5 rounded-2xl bg-purple-500/10 border border-purple-500/25">
-          <div class="flex items-center gap-2 min-w-0">
-            <span class="w-2 h-2 rounded-full bg-[#FF2E93] animate-pulse shrink-0"></span>
-            <p id="pipedSearchText" class="text-xs text-purple-200 truncate">Rechercher sur YouTube Audio</p>
-          </div>
-          <span class="text-[10px] font-bold uppercase px-2 py-0.5 rounded bg-white/10 text-white/80 shrink-0">Audio HD</span>
-        </div>
-
-        <!-- 2-Column Genre Grid (Shown when search & selectedGenre are empty) -->
-        <div id="genreGridContainer" class="space-y-3">
-          <h3 class="text-sm font-bold text-white/90">Parcourir par genres</h3>
-          <div id="genreGrid" class="grid grid-cols-2 gap-3">
-            <!-- Populated dynamically by JS -->
-          </div>
-        </div>
-
-        <!-- Filtered / Genre Results Container -->
-        <div id="searchResultsContainer" class="hidden space-y-3">
-          <div class="flex items-center justify-between">
-            <div class="flex items-center gap-2">
-              <button id="genreBackBtn" onclick="resetGenreFilter()" class="hidden p-1.5 rounded-full bg-white/10 hover:bg-white/15 text-white transition" title="Retour aux genres">
-                <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
-                  <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7" />
-                </svg>
-              </button>
-              <h3 id="searchResultsHeading" class="text-base font-bold text-white">Résultats</h3>
-            </div>
-            <span id="searchResultsCount" class="text-xs text-[#8E8CA3]">0 titre</span>
-          </div>
-          <div id="searchResultsList" class="space-y-2">
-            <!-- Populated dynamically by JS -->
-          </div>
+        <div id="searchResultsContainer" class="space-y-3">
+          <h3 class="text-base font-bold text-white">Résultats</h3>
+          <div id="searchResultsList" class="space-y-2"></div>
         </div>
       </section>
 
-      <!-- ==================== TAB 3: COUPS DE CŒUR ==================== -->
+      <!-- TAB 3: COUPS DE CŒUR -->
       <section id="view-favorites" class="hidden space-y-5">
-        <!-- Favorites Hero Header -->
-        <div class="relative overflow-hidden rounded-3xl p-5 bg-gradient-to-br from-[#FF2E93]/30 via-[#A238FF]/25 to-[#16161F] border border-fuchsia-500/25">
-          <div class="flex items-center gap-4">
-            <div class="w-20 h-20 rounded-2xl bg-gradient-to-tr from-[#FF2E93] to-[#A238FF] flex items-center justify-center shadow-xl shadow-fuchsia-600/30 shrink-0">
-              <svg class="w-10 h-10 text-white fill-current" viewBox="0 0 24 24">
-                <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/>
-              </svg>
-            </div>
-            <div class="space-y-1">
-              <span class="text-[10px] font-bold uppercase tracking-wider text-fuchsia-300">Synchronisé • Cloud</span>
-              <h1 class="text-2xl font-extrabold text-white">Coups de cœur</h1>
-              <p id="favoritesCountText" class="text-xs text-white/75">0 titre enregistré</p>
-            </div>
-          </div>
-
-          <div class="mt-4">
-            <button onclick="playFavoritesShuffle()" class="w-full py-3 px-4 rounded-full bg-gradient-to-r from-[#A238FF] to-[#FF2E93] text-white font-bold text-xs flex items-center justify-center gap-2 shadow-lg shadow-purple-600/30 active:scale-[0.98] transition">
-              <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M16 3h5v5M4 20L21 3M21 16v5h-5M15 15l6 6M4 4l5 5" />
-              </svg>
-              <span>Tout lire en aléatoire</span>
-            </button>
-          </div>
+        <div class="p-5 rounded-3xl bg-gradient-to-br from-[#FF2E93]/30 via-[#A238FF]/25 to-[#16161F] border border-fuchsia-500/25 space-y-3">
+          <h1 class="text-2xl font-extrabold text-white">Coups de cœur</h1>
+          <p id="favoritesCountText" class="text-xs text-white/75">0 titre enregistré</p>
+          <button onclick="playFavoritesShuffle()" class="w-full py-3 rounded-full bg-gradient-to-r from-[#A238FF] to-[#FF2E93] text-white font-bold text-xs">Tout lire en aléatoire</button>
         </div>
-
-        <!-- Liked Tracks List -->
-        <div id="favoritesTrackList" class="space-y-2">
-          <!-- Populated dynamically by JS -->
-        </div>
+        <div id="favoritesTrackList" class="space-y-2"></div>
       </section>
 
-      <!-- ==================== TAB 4: PLAYLISTS ==================== -->
+      <!-- TAB 4: PLAYLISTS -->
       <section id="view-playlists" class="hidden space-y-5">
         <div class="flex items-center justify-between">
-          <div>
-            <h1 class="text-2xl font-extrabold text-white">Playlists</h1>
-            <p class="text-xs text-[#8E8CA3] mt-0.5">Tes sélections personnelles</p>
-          </div>
-          <button onclick="openCreatePlaylistModal()" class="flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-gradient-to-r from-[#A238FF] to-[#FF2E93] text-white text-xs font-bold shadow-lg shadow-purple-600/30 active:scale-95 transition">
-            <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
-            </svg>
-            <span>Créer une playlist</span>
-          </button>
+          <h1 class="text-2xl font-extrabold text-white">Playlists</h1>
+          <button onclick="openCreatePlaylistModal()" class="px-3.5 py-2 rounded-full bg-gradient-to-r from-[#A238FF] to-[#FF2E93] text-white text-xs font-bold">Créer</button>
         </div>
-
-        <div id="playlistsContentArea" class="space-y-3">
-          <!-- Populated dynamically by JS -->
-        </div>
+        <div id="playlistsContentArea" class="space-y-3"></div>
       </section>
 
     </main>
 
-    <!-- ==================== FLOATING GLASS MINI-PLAYER ==================== -->
-    <div id="miniPlayer" onclick="openFullPlayer()" class="fixed bottom-[70px] left-1/2 -translate-x-1/2 w-[calc(100%-24px)] max-w-[456px] z-30 glass-panel rounded-2xl p-2.5 shadow-[0_14px_35px_rgba(0,0,0,0.85)] cursor-pointer transition-all hover:border-purple-500/40">
-      <!-- Top Scrub Progress Line -->
+    <!-- MINI-PLAYER -->
+    <div id="miniPlayer" onclick="openFullPlayer()" class="fixed bottom-[70px] left-1/2 -translate-x-1/2 w-[calc(100%-24px)] max-w-[456px] z-30 glass-panel rounded-2xl p-2.5 shadow-2xl cursor-pointer">
       <div class="absolute top-0 left-3 right-3 h-[2.5px] bg-white/10 rounded-full overflow-hidden">
-        <div id="miniProgressFill" class="h-full bg-gradient-to-r from-[#A238FF] to-[#FF2E93] w-0 transition-all duration-200"></div>
+        <div id="miniProgressFill" class="h-full bg-gradient-to-r from-[#A238FF] to-[#FF2E93] w-0"></div>
       </div>
-
       <div class="flex items-center justify-between gap-3 pt-0.5">
-        <!-- Cover + Title/Artist -->
         <div class="flex items-center gap-3 min-w-0 flex-1">
-          <div class="relative w-11 h-11 rounded-xl overflow-hidden shrink-0 shadow-md">
-            <img id="miniCoverImg" src="" alt="Pochette" class="w-full h-full object-cover" />
-            <div id="miniEqualizer" class="hidden absolute inset-0 bg-black/50 flex items-end justify-center gap-1 pb-2.5">
-              <span class="w-1 bg-[#FF2E93] rounded-full eq-1"></span>
-              <span class="w-1 bg-[#A238FF] rounded-full eq-2"></span>
-              <span class="w-1 bg-cyan-400 rounded-full eq-3"></span>
-            </div>
-          </div>
+          <img id="miniCoverImg" src="" alt="Cover" class="w-11 h-11 rounded-xl object-cover" />
           <div class="min-w-0 flex-1">
             <p id="miniTitleText" class="text-sm font-bold text-white truncate">Sélectionne un titre</p>
-            <p id="miniArtistText" class="text-xs text-[#8E8CA3] truncate">MyMusic Audio</p>
+            <p id="miniArtistText" class="text-xs text-[#8E8CA3] truncate">MyMusic</p>
           </div>
         </div>
-
-        <!-- Action Buttons (Stop Propagation) -->
         <div class="flex items-center gap-1.5 shrink-0" onclick="event.stopPropagation()">
-          <button id="miniHeartBtn" onclick="toggleLikeCurrentTrack()" class="p-2 rounded-full text-white/70 hover:text-white active:scale-90 transition" title="Coup de cœur">
-            <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z" />
-            </svg>
-          </button>
-
-          <button onclick="togglePlayPause()" class="w-10 h-10 rounded-full bg-white text-[#0B0B0F] flex items-center justify-center shadow-md active:scale-90 transition" title="Lecture / Pause">
+          <button onclick="togglePlayPause()" class="w-10 h-10 rounded-full bg-white text-[#0B0B0F] flex items-center justify-center">
             <svg id="miniPlayPauseIcon" class="w-5 h-5 fill-current ml-0.5" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
           </button>
         </div>
       </div>
     </div>
 
-    <!-- ==================== BOTTOM NAVIGATION BAR (4 TABS) ==================== -->
+    <!-- BOTTOM NAVIGATION -->
     <nav class="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-[480px] z-30 glass-nav px-2 py-2 flex items-center justify-around">
-      <button onclick="switchTab('home')" data-tab="home" class="nav-item flex flex-col items-center gap-1 py-1 px-3 rounded-xl text-[#A238FF] transition">
-        <svg class="w-6 h-6" fill="currentColor" viewBox="0 0 24 24">
-          <path d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"/>
-        </svg>
+      <button onclick="switchTab('home')" data-tab="home" class="nav-item flex flex-col items-center gap-1 py-1 px-3 text-[#A238FF]">
         <span class="text-[10px] font-bold">Accueil</span>
       </button>
-
-      <button onclick="switchTab('search')" data-tab="search" class="nav-item flex flex-col items-center gap-1 py-1 px-3 rounded-xl text-[#8E8CA3] hover:text-white transition">
-        <svg class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-          <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35m0 0A7.5 7.5 0 104.5 4.5a7.5 7.5 0 0012.15 12.15z" />
-        </svg>
+      <button onclick="switchTab('search')" data-tab="search" class="nav-item flex flex-col items-center gap-1 py-1 px-3 text-[#8E8CA3]">
         <span class="text-[10px] font-semibold">Recherche</span>
       </button>
-
-      <button onclick="switchTab('favorites')" data-tab="favorites" class="nav-item flex flex-col items-center gap-1 py-1 px-3 rounded-xl text-[#8E8CA3] hover:text-white transition">
-        <svg class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-          <path stroke-linecap="round" stroke-linejoin="round" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z" />
-        </svg>
+      <button onclick="switchTab('favorites')" data-tab="favorites" class="nav-item flex flex-col items-center gap-1 py-1 px-3 text-[#8E8CA3]">
         <span class="text-[10px] font-semibold">Coups de cœur</span>
       </button>
-
-      <button onclick="switchTab('playlists')" data-tab="playlists" class="nav-item flex flex-col items-center gap-1 py-1 px-3 rounded-xl text-[#8E8CA3] hover:text-white transition">
-        <svg class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-          <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 10h16M4 14h10m-10 4h6" />
-        </svg>
+      <button onclick="switchTab('playlists')" data-tab="playlists" class="nav-item flex flex-col items-center gap-1 py-1 px-3 text-[#8E8CA3]">
         <span class="text-[10px] font-semibold">Playlists</span>
       </button>
     </nav>
 
-    <!-- ==================== FULL-SCREEN NOW PLAYING MODAL ==================== -->
-    <div id="fullPlayerModal" class="fixed inset-0 z-50 hidden flex-col justify-between bg-[#0B0B0F] max-w-[480px] mx-auto overflow-y-auto">
-      <!-- Dynamic Cover Color Ambient Glow -->
-      <div id="fullPlayerGlow" class="pointer-events-none absolute inset-0 opacity-45 blur-[95px] transition-all duration-700" style="background: radial-gradient(circle at 50% 30%, #A238FF, #0B0B0F 75%);"></div>
-
-      <!-- Top Header -->
-      <div class="relative z-10 flex items-center justify-between px-5 pt-5 pb-2">
-        <button onclick="closeFullPlayer()" class="p-2.5 rounded-full bg-white/[0.08] hover:bg-white/[0.15] text-white active:scale-90 transition" title="Réduire">
-          <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
-          </svg>
-        </button>
-
-        <div class="text-center">
-          <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-black/45 border border-white/10 text-[10px] font-bold uppercase tracking-wider text-emerald-300">
-            <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
-            Flux Audio Pur • Sans Vidéo
-          </span>
-        </div>
-
-        <button onclick="openAddToPlaylistModal(currentTrack.id)" class="p-2.5 rounded-full bg-white/[0.08] hover:bg-white/[0.15] text-white active:scale-90 transition" title="Ajouter à une playlist">
-          <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
-          </svg>
-        </button>
+    <!-- FULL PLAYER MODAL -->
+    <div id="fullPlayerModal" class="fixed inset-0 z-50 hidden flex-col justify-between bg-[#0B0B0F] max-w-[480px] mx-auto overflow-y-auto p-5">
+      <div class="flex items-center justify-between">
+        <button onclick="closeFullPlayer()" class="p-2 rounded-full bg-white/10 text-white">✕</button>
+        <span class="text-[10px] font-bold uppercase text-emerald-400">Lecteur YouTube Actif</span>
+        <div></div>
       </div>
 
-      <!-- High-Res Square Cover Art -->
-      <div class="relative z-10 px-7 my-auto flex flex-col items-center">
-        <div class="relative w-full aspect-square max-w-[320px] rounded-3xl overflow-hidden shadow-[0_25px_65px_rgba(0,0,0,0.88)] border border-white/15">
-          <img id="fullCoverImg" src="" alt="Pochette HD" class="w-full h-full object-cover" />
-          <div class="absolute bottom-3 right-3 px-2.5 py-1 rounded-full bg-black/65 backdrop-blur-md border border-white/10 text-[10px] font-semibold text-white/90">
-            Audio HD • 256 kbps
-          </div>
+      <div class="my-auto flex flex-col items-center">
+        <div class="w-full aspect-square max-w-[280px] rounded-3xl overflow-hidden shadow-2xl border border-white/15">
+          <img id="fullCoverImg" src="" alt="Cover" class="w-full h-full object-cover" />
         </div>
       </div>
 
-      <!-- Track Meta & Controls -->
-      <div class="relative z-10 px-6 pb-8 pt-4 space-y-5">
-        <!-- Title, Artist & Like -->
-        <div class="flex items-center justify-between gap-4">
-          <div class="min-w-0 flex-1">
-            <h2 id="fullTitleText" class="text-2xl font-extrabold text-white truncate">Titre du morceau</h2>
-            <p id="fullArtistText" class="text-sm text-white/70 truncate mt-0.5">Artiste</p>
-          </div>
-          <button id="fullHeartBtn" onclick="toggleLikeCurrentTrack()" class="p-3 rounded-full bg-white/[0.08] hover:bg-white/[0.15] text-white active:scale-90 transition">
-            <svg class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z" />
-            </svg>
-          </button>
+      <div class="space-y-4">
+        <div>
+          <h2 id="fullTitleText" class="text-xl font-extrabold text-white truncate">Titre</h2>
+          <p id="fullArtistText" class="text-sm text-white/70 truncate">Artiste</p>
         </div>
-
-        <!-- Scrubber & Time Labels -->
-        <div class="space-y-1.5">
-          <input id="fullScrubber" type="range" min="0" max="100" value="0" oninput="onScrubSeek(this.value)" class="scrubber" />
-          <div class="flex justify-between text-[11px] font-medium text-white/60">
-            <span id="timeElapsedLabel">0:00</span>
-            <span id="timeRemainingLabel">-3:30</span>
-          </div>
-        </div>
-
-        <!-- Primary Transport Controls -->
-        <div class="flex items-center justify-between pt-1">
-          <button id="shuffleToggleBtn" onclick="toggleShuffle()" class="p-2.5 rounded-full text-white/60 hover:text-white transition" title="Aléatoire">
-            <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M16 3h5v5M4 20L21 3M21 16v5h-5M15 15l6 6M4 4l5 5" />
-            </svg>
-          </button>
-
-          <button onclick="prevTrack()" class="p-3 rounded-full text-white hover:bg-white/10 active:scale-90 transition" title="Précédent">
-            <svg class="w-8 h-8 fill-current" viewBox="0 0 24 24">
-              <path d="M6 6h2v12H6zm3.5 6l8.5 6V6z"/>
-            </svg>
-          </button>
-
-          <button onclick="togglePlayPause()" class="w-16 h-16 rounded-full bg-gradient-to-tr from-[#A238FF] to-[#FF2E93] text-white flex items-center justify-center shadow-[0_0_32px_rgba(162,56,255,0.65)] active:scale-95 transition">
-            <svg id="fullPlayPauseIcon" class="w-8 h-8 fill-current ml-0.5" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
-          </button>
-
-          <button onclick="nextTrack()" class="p-3 rounded-full text-white hover:bg-white/10 active:scale-90 transition" title="Suivant">
-            <svg class="w-8 h-8 fill-current" viewBox="0 0 24 24">
-              <path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z"/>
-            </svg>
-          </button>
-
-          <button id="repeatToggleBtn" onclick="toggleRepeat()" class="p-2.5 rounded-full text-white/60 hover:text-white transition" title="Répéter">
-            <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
-            </svg>
-          </button>
-        </div>
-
-        <!-- Bottom Action Pill -->
-        <div class="flex justify-center pt-1">
-          <button onclick="openAddToPlaylistModal(currentTrack.id)" class="flex items-center gap-2 px-4 py-2 rounded-full bg-white/[0.07] hover:bg-white/[0.12] border border-white/10 text-xs font-semibold text-white/90 transition">
-            <svg class="w-4 h-4 text-[#A238FF]" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M9 13h6m-3-3v6m-9 1V7a2 2 0 012-2h6l2 2h6a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2z" />
-            </svg>
-            <span>Ajouter à une playlist</span>
-          </button>
+        <input id="fullScrubber" type="range" min="0" max="100" value="0" class="scrubber" />
+        <div class="flex items-center justify-center gap-6">
+          <button onclick="prevTrack()" class="p-3 text-white">⏮</button>
+          <button onclick="togglePlayPause()" class="w-16 h-16 rounded-full bg-gradient-to-tr from-[#A238FF] to-[#FF2E93] text-white flex items-center justify-center text-xl">▶</button>
+          <button onclick="nextTrack()" class="p-3 text-white">⏭</button>
         </div>
       </div>
     </div>
 
-    <!-- ==================== MODAL: PROFIL & SYNCHRONISATION CLOUD ==================== -->
-    <div id="profileCloudModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/80 backdrop-blur-md p-4">
-      <div class="w-full max-w-sm rounded-3xl bg-[#16161F] border border-white/10 p-5 space-y-5 shadow-2xl">
-        <div class="flex items-center justify-between">
-          <div class="flex items-center gap-2.5">
-            <div class="w-10 h-10 rounded-2xl bg-gradient-to-tr from-[#A238FF] to-[#FF2E93] flex items-center justify-center text-white font-extrabold text-sm">
-              MM
-            </div>
-            <div>
-              <h3 class="text-base font-extrabold text-white">Profil & Cloud</h3>
-              <div class="flex items-center gap-1.5 mt-0.5">
-                <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
-                <span class="text-[11px] font-semibold text-emerald-400">Synchronisé • Cloud prêt</span>
-              </div>
-            </div>
-          </div>
-          <button onclick="closeProfileModal()" class="p-1.5 rounded-full bg-white/10 text-white/70 hover:text-white">
-            <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
-            </svg>
-          </button>
-        </div>
-
-        <!-- Account Placeholder Card -->
-        <div class="p-3.5 rounded-2xl bg-[#0B0B0F] border border-white/[0.07] space-y-2">
-          <div class="flex items-center justify-between">
-            <span class="text-[11px] text-[#8E8CA3]">Compte Supabase</span>
-            <span class="text-[10px] font-bold px-2 py-0.5 rounded bg-purple-500/20 text-purple-300">Multi-appareils</span>
-          </div>
-          <p class="text-xs font-semibold text-white">utilisateur@mymusic.app</p>
-          <p class="text-[11px] text-[#8E8CA3] leading-relaxed">
-            Tes coups de cœur, playlists et historiques sont conservés même si tu vides ton cache ou changes d'appareil.
-          </p>
-        </div>
-
-        <!-- Live Stats Grid -->
-        <div class="grid grid-cols-3 gap-2 text-center">
-          <div class="p-3 rounded-2xl bg-[#0B0B0F] border border-white/[0.06]">
-            <p id="statFavCount" class="text-lg font-extrabold text-[#FF2E93]">0</p>
-            <p class="text-[10px] text-[#8E8CA3] mt-0.5">Coups de cœur</p>
-          </div>
-          <div class="p-3 rounded-2xl bg-[#0B0B0F] border border-white/[0.06]">
-            <p id="statPlaylistCount" class="text-lg font-extrabold text-[#A238FF]">0</p>
-            <p class="text-[10px] text-[#8E8CA3] mt-0.5">Playlists</p>
-          </div>
-          <div class="p-3 rounded-2xl bg-[#0B0B0F] border border-white/[0.06]">
-            <p id="statRecentCount" class="text-lg font-extrabold text-cyan-400">0</p>
-            <p class="text-[10px] text-[#8E8CA3] mt-0.5">Récents</p>
-          </div>
-        </div>
-
-        <!-- JSON Backup Export / Import -->
-        <div class="space-y-2">
-          <p class="text-[11px] font-bold uppercase tracking-wider text-[#8E8CA3]">Sauvegarde manuelle (JSON)</p>
-          <div class="grid grid-cols-2 gap-2.5">
-            <button onclick="exportBackupJSON()" class="py-2.5 px-3 rounded-xl bg-white/[0.08] hover:bg-white/[0.14] border border-white/10 text-xs font-semibold text-white flex items-center justify-center gap-1.5 transition">
-              <svg class="w-4 h-4 text-[#A238FF]" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
-              </svg>
-              <span>Exporter</span>
-            </button>
-
-            <label class="py-2.5 px-3 rounded-xl bg-white/[0.08] hover:bg-white/[0.14] border border-white/10 text-xs font-semibold text-white flex items-center justify-center gap-1.5 cursor-pointer transition">
-              <svg class="w-4 h-4 text-[#FF2E93]" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
-              </svg>
-              <span>Importer</span>
-              <input type="file" accept=".json" onchange="importBackupJSON(event)" class="hidden" />
-            </label>
-          </div>
-        </div>
+    <!-- MODAL ENGINE -->
+    <div id="audioEngineModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/80 p-4">
+      <div class="w-full max-w-sm rounded-3xl bg-[#16161F] p-5 space-y-4">
+        <h3 class="text-base font-extrabold text-white">Lecteur YouTube Intégré</h3>
+        <p class="text-xs text-white/80">Le son est diffusé via l'iframe officielle YouTube cachée, assurant la lecture sans affichage vidéo.</p>
+        <button onclick="closeEngineModal()" class="w-full py-2.5 rounded-xl bg-purple-600 text-white text-xs font-bold">Fermer</button>
       </div>
     </div>
 
-    <!-- ==================== MODAL: MOTEUR AUDIO HD ==================== -->
-    <div id="audioEngineModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/80 backdrop-blur-md p-4">
-      <div class="w-full max-w-sm rounded-3xl bg-[#16161F] border border-white/10 p-5 space-y-4 shadow-2xl">
-        <div class="flex items-center justify-between">
-          <div class="flex items-center gap-2.5">
-            <span class="w-3 h-3 rounded-full bg-emerald-400 shadow-[0_0_10px_#34d399]"></span>
-            <h3 class="text-base font-extrabold text-white">Moteur Audio Intégré</h3>
-          </div>
-          <button onclick="closeEngineModal()" class="p-1.5 rounded-full bg-white/10 text-white/70 hover:text-white">
-            <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
-            </svg>
-          </button>
-        </div>
-
-        <p class="text-xs text-white/80 leading-relaxed bg-[#0B0B0F] p-3.5 rounded-2xl border border-white/[0.06]">
-          MyMusic diffuse le son en arrière-plan <span class="text-purple-300 font-semibold">sans jamais afficher de vidéo</span> sur ton écran. L'expérience est 100 % musicale, fluide et élégante.
-        </p>
-
-        <button onclick="closeEngineModal()" class="w-full py-2.5 rounded-xl bg-gradient-to-r from-[#A238FF] to-[#FF2E93] text-xs font-bold text-white">Parfait</button>
+    <!-- MODAL PROFILE -->
+    <div id="profileCloudModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/80 p-4">
+      <div class="w-full max-w-sm rounded-3xl bg-[#16161F] p-5 space-y-4">
+        <h3 class="text-base font-extrabold text-white">Profil & Sauvegarde</h3>
+        <button onclick="exportBackupJSON()" class="w-full py-2.5 rounded-xl bg-white/10 text-white text-xs font-bold">Exporter les données JSON</button>
+        <button onclick="closeProfileModal()" class="w-full py-2.5 rounded-xl bg-purple-600 text-white text-xs font-bold">Fermer</button>
       </div>
     </div>
 
-    <!-- ==================== MODAL: CRÉER UNE PLAYLIST ==================== -->
-    <div id="createPlaylistModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/80 backdrop-blur-md p-4">
-      <div class="w-full max-w-sm rounded-3xl bg-[#16161F] border border-white/10 p-5 space-y-4 shadow-2xl">
-        <div class="flex items-center justify-between">
-          <h3 class="text-base font-extrabold text-white">Créer une playlist</h3>
-          <button onclick="closeCreatePlaylistModal()" class="p-1.5 rounded-full bg-white/10 text-white/70 hover:text-white">
-            <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
-            </svg>
-          </button>
-        </div>
-        <div class="space-y-2">
-          <label class="text-xs font-semibold text-[#8E8CA3]">Nom de la playlist</label>
-          <input id="playlistNameInput" type="text" placeholder="Ex: Rap FR, Chill Nuit, Sport..." class="w-full px-4 py-3 rounded-2xl bg-[#0B0B0F] border border-white/15 focus:border-[#A238FF] text-sm text-white outline-none" />
-        </div>
-        <div class="flex gap-2.5 pt-1">
-          <button onclick="closeCreatePlaylistModal()" class="flex-1 py-2.5 rounded-xl bg-white/10 text-xs font-semibold text-white">Annuler</button>
-          <button onclick="confirmCreatePlaylist()" class="flex-1 py-2.5 rounded-xl bg-gradient-to-r from-[#A238FF] to-[#FF2E93] text-xs font-bold text-white shadow-lg shadow-purple-600/30">Créer</button>
-        </div>
-      </div>
-    </div>
-
-    <!-- ==================== MODAL: AJOUTER À UNE PLAYLIST ==================== -->
-    <div id="addToPlaylistModal" class="fixed inset-0 z-50 hidden items-end sm:items-center justify-center bg-black/80 backdrop-blur-md p-4">
-      <div class="w-full max-w-sm rounded-3xl bg-[#16161F] border border-white/10 p-5 space-y-4 shadow-2xl">
-        <div class="flex items-center justify-between">
-          <div class="min-w-0">
-            <h3 class="text-base font-extrabold text-white">Ajouter à une playlist</h3>
-            <p id="addModalTrackSubtitle" class="text-xs text-[#8E8CA3] truncate max-w-[240px]">Morceau</p>
-          </div>
-          <button onclick="closeAddToPlaylistModal()" class="p-1.5 rounded-full bg-white/10 text-white/70 hover:text-white">
-            <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
-            </svg>
-          </button>
-        </div>
-
-        <div id="addModalPlaylistsList" class="space-y-2 max-h-60 overflow-y-auto">
-          <!-- Populated dynamically -->
-        </div>
-
-        <button onclick="closeAddToPlaylistModal(); openCreatePlaylistModal();" class="w-full py-2.5 rounded-xl bg-white/[0.07] hover:bg-white/[0.12] border border-dashed border-white/20 text-xs font-semibold text-purple-300">
-          + Créer une nouvelle playlist
-        </button>
-      </div>
-    </div>
-
-    <!-- ==================== LECTEUR VIDÉO INVISIBLE (ACTIF POUR L'AUDIO) ==================== -->
+    <!-- LECTEUR YOUTUBE OFFICIEL (INVISIBLE) -->
     <div id="videoHost">
-      <div id="videoBar"><span>YouTube</span></div>
-      <div id="videoBox"><div id="videoFrame"></div></div>
-    </div>
-
-    <!-- ==================== TOAST NOTIFICATION ==================== -->
-    <div id="toastBanner" class="fixed top-16 left-1/2 -translate-x-1/2 z-50 pointer-events-none transition-all duration-300 opacity-0 -translate-y-2">
-      <div class="px-4 py-2.5 rounded-full bg-[#1F1F2C]/95 backdrop-blur-xl border border-purple-500/40 text-xs font-semibold text-white shadow-xl flex items-center gap-2">
-        <span class="w-2 h-2 rounded-full bg-[#FF2E93]"></span>
-        <span id="toastText">Action effectuée</span>
-      </div>
+      <div id="videoFrame"></div>
     </div>
 
   </div>
 
+  <!-- API YouTube IFrame -->
+  <script src="https://www.youtube.com/iframe_api"></script>
+
   <script>
-    // =========================================================================
-    // 1. CONFIGURATION & GENRES MUSICAUX
-    // =========================================================================
-    const GENRE_TILES = [
-      { id: 'Rap / Hip-Hop', label: 'Rap / Hip-Hop', gradient: 'from-purple-600 via-indigo-700 to-slate-900', tag: 'Urban & Trap' },
-      { id: 'Pop', label: 'Pop', gradient: 'from-pink-500 via-rose-600 to-purple-900', tag: 'Hits & Mélodies' },
-      { id: 'Afrobeats', label: 'Afrobeats', gradient: 'from-amber-500 via-orange-600 to-red-900', tag: 'Vibes & Groove' },
-      { id: 'R&B / Soul', label: 'R&B / Soul', gradient: 'from-fuchsia-600 via-purple-700 to-zinc-900', tag: 'Slow & Smooth' },
-      { id: 'Électro', label: 'Électro', gradient: 'from-cyan-500 via-blue-600 to-indigo-950', tag: 'House & Synth' },
-      { id: 'Dancehall / Caribéen', label: 'Dancehall / Caribéen', gradient: 'from-emerald-500 via-teal-600 to-cyan-950', tag: 'Zouk & Shatta' }
-    ];
+    let ytPlayer = null;
+    let isApiReady = false;
+
+    // Fonction globale requise par l'API YouTube
+    function onYouTubeIframeAPIReady() {
+      ytPlayer = new YT.Player('videoFrame', {
+        height: '100',
+        width: '100',
+        playerVars: { 'playsinline': 1, 'controls': 0 },
+        events: {
+          'onReady': () => { isApiReady = true; },
+          'onStateChange': onPlayerStateChange
+        }
+      });
+    }
 
     const DEMO_TRACKS = [
-      {
-        id: 'yt_101',
-        title: 'Minuit sur la Baie',
-        artist: 'Kévin & Soley',
-        genre: 'Dancehall / Caribéen',
-        duration: 204,
-        cover: 'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=600&q=80',
-        glow: '#00D2FF',
-        toneFreq: 261.63
-      },
-      {
-        id: 'yt_102',
-        title: 'Néon & Bitume',
-        artist: 'Niska Flow',
-        genre: 'Rap / Hip-Hop',
-        duration: 188,
-        cover: 'https://images.unsplash.com/photo-1493225457124-a3eb161ffa5f?auto=format&fit=crop&w=600&q=80',
-        glow: '#A238FF',
-        toneFreq: 220.00
-      },
-      {
-        id: 'yt_103',
-        title: 'Velours Rose',
-        artist: 'Léna',
-        genre: 'R&B / Soul',
-        duration: 215,
-        cover: 'https://images.unsplash.com/photo-1518609878373-06d740f60d8b?auto=format&fit=crop&w=600&q=80',
-        glow: '#FF2E93',
-        toneFreq: 293.66
-      },
-      {
-        id: 'yt_104',
-        title: 'Lagos Midnight',
-        artist: 'Rema Pulse',
-        genre: 'Afrobeats',
-        duration: 196,
-        cover: 'https://images.unsplash.com/photo-1514525253161-7a46d19cd819?auto=format&fit=crop&w=600&q=80',
-        glow: '#F97316',
-        toneFreq: 329.63
-      },
-      {
-        id: 'yt_105',
-        title: 'Midnight Neon Drive',
-        artist: 'Kavinsky Synth',
-        genre: 'Électro',
-        duration: 228,
-        cover: 'https://images.unsplash.com/photo-1614613535308-eb5fbd3d2c17?auto=format&fit=crop&w=600&q=80',
-        glow: '#8B5CF6',
-        toneFreq: 196.00
-      },
-      {
-        id: 'yt_106',
-        title: 'Étoiles Filantes',
-        artist: 'Clara Luciani Vibe',
-        genre: 'Pop',
-        duration: 192,
-        cover: 'https://images.unsplash.com/photo-1459749411175-04bf5292ceea?auto=format&fit=crop&w=600&q=80',
-        glow: '#EC4899',
-        toneFreq: 246.94
-      },
-      {
-        id: 'yt_107',
-        title: 'Diamant Brut',
-        artist: 'Tiakola Mood',
-        genre: 'Rap / Hip-Hop',
-        duration: 179,
-        cover: 'https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?auto=format&fit=crop&w=600&q=80',
-        glow: '#6366F1',
-        toneFreq: 277.18
-      },
-      {
-        id: 'yt_108',
-        title: 'Soleil Couchant (Shatta Edit)',
-        artist: 'DJ Madinina',
-        genre: 'Dancehall / Caribéen',
-        duration: 210,
-        cover: 'https://images.unsplash.com/photo-1470225620780-dba8ba36b745?auto=format&fit=crop&w=600&q=80',
-        glow: '#10B981',
-        toneFreq: 220.00
-      }
+      { id: 'dQw4w9WgXcQ', title: 'Rick Astley - Never Gonna Give You Up', artist: 'Rick Astley', duration: 213, cover: 'https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?auto=format&fit=crop&w=600&q=80' },
+      { id: '5qap5aO4i9A', title: 'lofi hip hop radio - beats to relax/study to', artist: 'Lofi Girl', duration: 300, cover: 'https://images.unsplash.com/photo-1518609878373-06d740f60d8b?auto=format&fit=crop&w=600&q=80' },
+      { id: 'jfKfPfyJRdk', title: 'Lofi Girl - lofi hip hop radio - beats to sleep/chill to', artist: 'Lofi Girl', duration: 300, cover: 'https://images.unsplash.com/photo-1470225620780-dba8ba36b745?auto=format&fit=crop&w=600&q=80' }
     ];
 
-    // =========================================================================
-    // 2. COUCHE DE DONNÉES (STORE LOCAL)
-    // =========================================================================
     const Store = {
       state: {
-        likedIds: JSON.parse(localStorage.getItem('mm_liked_ids')) || ['yt_101', 'yt_103', 'yt_105'],
-        recentIds: JSON.parse(localStorage.getItem('mm_recent_ids')) || ['yt_105', 'yt_101', 'yt_104', 'yt_102'],
-        playlists: JSON.parse(localStorage.getItem('mm_playlists')) || [
-          { id: 'pl_default_1', name: 'Ambiance Soirée', trackIds: ['yt_101', 'yt_105', 'yt_108'] },
-          { id: 'pl_default_2', name: 'Rap & Chill', trackIds: ['yt_102', 'yt_103', 'yt_107'] }
-        ]
+        likedIds: JSON.parse(localStorage.getItem('mm_liked_ids')) || ['dQw4w9WgXcQ'],
+        recentIds: JSON.parse(localStorage.getItem('mm_recent_ids')) || ['dQw4w9WgXcQ'],
+        playlists: JSON.parse(localStorage.getItem('mm_playlists')) || []
       },
-
       persist() {
         localStorage.setItem('mm_liked_ids', JSON.stringify(this.state.likedIds));
         localStorage.setItem('mm_recent_ids', JSON.stringify(this.state.recentIds));
         localStorage.setItem('mm_playlists', JSON.stringify(this.state.playlists));
       },
-
-      toggleLike(trackId) {
-        const idx = this.state.likedIds.indexOf(trackId);
-        let added = false;
-        if (idx === -1) {
-          this.state.likedIds.unshift(trackId);
-          added = true;
-        } else {
-          this.state.likedIds.splice(idx, 1);
-        }
+      toggleLike(id) {
+        const idx = this.state.likedIds.indexOf(id);
+        if (idx === -1) this.state.likedIds.unshift(id);
+        else this.state.likedIds.splice(idx, 1);
         this.persist();
-        return added;
-      },
-
-      recordRecent(trackId) {
-        this.state.recentIds = [trackId, ...this.state.recentIds.filter(id => id !== trackId)].slice(0, 15);
-        this.persist();
-      },
-
-      createPlaylist(name, initialTrackId = null) {
-        const pl = {
-          id: 'pl_' + Date.now(),
-          name,
-          trackIds: initialTrackId ? [initialTrackId] : []
-        };
-        this.state.playlists.unshift(pl);
-        this.persist();
-        return pl;
-      },
-
-      deletePlaylist(plId) {
-        this.state.playlists = this.state.playlists.filter(p => p.id !== plId);
-        this.persist();
-      },
-
-      toggleTrackInPlaylist(plId, trackId) {
-        const pl = this.state.playlists.find(p => p.id === plId);
-        if (!pl) return false;
-        const idx = pl.trackIds.indexOf(trackId);
-        let added = false;
-        if (idx === -1) {
-          pl.trackIds.push(trackId);
-          added = true;
-        } else {
-          pl.trackIds.splice(idx, 1);
-        }
-        this.persist();
-        return added;
       }
     };
 
-    // =========================================================================
-    // 3. MOTEUR DE LECTURE AUDIO
-    // =========================================================================
     let currentQueue = [...DEMO_TRACKS];
     let currentIndex = 0;
     let currentTrack = currentQueue[0];
     let isPlaying = false;
-    let isShuffle = false;
-    let isRepeat = false;
-    let elapsedSec = 0;
-    let tickerInterval = null;
-
-    let audioCtx = null;
-    let activeOsc = null;
-
-    function playAmbientSynth(freq) {
-      try {
-        if (!audioCtx) {
-          audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-        }
-        if (audioCtx.state === 'suspended') audioCtx.resume();
-        stopAmbientSynth();
-
-        const osc = audioCtx.createOscillator();
-        const gain = audioCtx.createGain();
-        osc.type = 'sine';
-        osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
-
-        gain.gain.setValueAtTime(0.001, audioCtx.currentTime);
-        gain.gain.exponentialRampToValueAtTime(0.02, audioCtx.currentTime + 0.4);
-
-        osc.connect(gain);
-        gain.connect(audioCtx.destination);
-        osc.start();
-        activeOsc = osc;
-      } catch (e) {}
-    }
-
-    function stopAmbientSynth() {
-      try {
-        if (activeOsc) {
-          activeOsc.stop();
-          activeOsc.disconnect();
-          activeOsc = null;
-        }
-      } catch (e) {}
-    }
-
-    function updateLockscreenMediaSession(track) {
-      if ('mediaSession' in navigator && track) {
-        navigator.mediaSession.metadata = new MediaMetadata({
-          title: track.title,
-          artist: track.artist,
-          album: 'MyMusic Audio',
-          artwork: [{ src: track.cover, sizes: '512x512', type: 'image/jpeg' }]
-        });
-        navigator.mediaSession.setActionHandler('play', () => togglePlayPause());
-        navigator.mediaSession.setActionHandler('pause', () => togglePlayPause());
-        navigator.mediaSession.setActionHandler('previoustrack', () => prevTrack());
-        navigator.mediaSession.setActionHandler('nexttrack', () => nextTrack());
-      }
-    }
-
-    // =========================================================================
-    // 4. INITIALISATION & NAVIGATION
-    // =========================================================================
-    let selectedGenre = null;
-    let activePlaylistDetailId = null;
-    let pendingTrackIdForPlaylist = null;
 
     window.addEventListener('DOMContentLoaded', () => {
-      updateGreetingHeader();
-      renderGenreGrid();
       refreshAllScreens();
-      loadTrack(currentTrack, false);
     });
-
-    function updateGreetingHeader() {
-      const h = new Date().getHours();
-      document.getElementById('greetingTitle').textContent = (h >= 18 || h < 5) ? 'Bonsoir' : 'Bonjour';
-    }
 
     function switchTab(tabName) {
       ['home', 'search', 'favorites', 'playlists'].forEach(t => {
         document.getElementById(`view-${t}`).classList.toggle('hidden', t !== tabName);
       });
-
       document.querySelectorAll('.nav-item').forEach(btn => {
         const isTarget = btn.dataset.tab === tabName;
         btn.classList.toggle('text-[#A238FF]', isTarget);
         btn.classList.toggle('text-[#8E8CA3]', !isTarget);
       });
-
-      if (tabName === 'playlists') {
-        activePlaylistDetailId = null;
-      }
       refreshAllScreens();
-      document.getElementById('mainViewport').scrollTo({ top: 0, behavior: 'smooth' });
     }
 
     function refreshAllScreens() {
-      renderRecentCarousel();
-      renderRecommendations();
-      renderSearchView();
-      renderFavoritesView();
-      renderPlaylistsView();
-      updatePlayerHeartButtons();
+      renderRecent();
+      renderCatalog();
+      renderFavorites();
     }
 
-    // =========================================================================
-    // 5. AFFICHAGE (ACCUEIL, RÉCENTS, RECOMMANDATIONS)
-    // =========================================================================
-    function formatSeconds(sec) {
-      const m = Math.floor(sec / 60);
-      const s = Math.floor(sec % 60);
-      return `${m}:${s < 10 ? '0' : ''}${s}`;
-    }
-
-    function buildTrackRowHTML(track, context = 'catalog', allowRemoveFromPlaylistId = null) {
-      const isLiked = Store.state.likedIds.includes(track.id);
-      const isCurrent = currentTrack && currentTrack.id === track.id;
-
-      return `
-        <div onclick="playTrackById('${track.id}', '${context}')" class="flex items-center justify-between gap-3 p-2.5 rounded-2xl ${isCurrent ? 'bg-white/[0.09] border border-purple-500/35' : 'bg-[#16161F]/75 hover:bg-[#1F1F2C] border border-transparent'} cursor-pointer transition active:scale-[0.99]">
-          <div class="flex items-center gap-3 min-w-0 flex-1">
-            <div class="relative w-12 h-12 rounded-xl overflow-hidden shrink-0 shadow-md">
-              <img src="${track.cover}" alt="${track.title}" class="w-full h-full object-cover" onerror="this.src='https://placehold.co/300x300/16161F/FFFFFF?text=AUDIO'" />
-              ${isCurrent && isPlaying ? `
-                <div class="absolute inset-0 bg-black/55 flex items-end justify-center gap-1 pb-2.5">
-                  <span class="w-1 bg-[#FF2E93] rounded-full eq-1"></span>
-                  <span class="w-1 bg-[#A238FF] rounded-full eq-2"></span>
-                  <span class="w-1 bg-cyan-400 rounded-full eq-3"></span>
-                </div>
-              ` : ''}
-            </div>
-            <div class="min-w-0 flex-1">
-              <p class="text-sm font-bold ${isCurrent ? 'text-[#D49BFF]' : 'text-white'} truncate">${track.title}</p>
-              <div class="flex items-center gap-1.5 mt-0.5">
-                <span class="text-[10px] px-1.5 py-0.2 rounded bg-white/10 text-white/75 font-medium">HD</span>
-                <p class="text-xs text-[#8E8CA3] truncate">${track.artist}</p>
-              </div>
-            </div>
-          </div>
-
-          <div class="flex items-center gap-1 shrink-0" onclick="event.stopPropagation()">
-            <button onclick="handleToggleLike('${track.id}')" class="p-2 rounded-full ${isLiked ? 'text-[#FF2E93]' : 'text-white/40 hover:text-white'} transition active:scale-90" title="Coup de cœur">
-              <svg class="w-5 h-5 ${isLiked ? 'fill-current heart-pop' : ''}" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z" />
-              </svg>
-            </button>
-
-            ${allowRemoveFromPlaylistId ? `
-              <button onclick="removeTrackFromPlaylist('${allowRemoveFromPlaylistId}', '${track.id}')" class="p-2 rounded-full text-white/45 hover:text-red-400 transition" title="Retirer">
-                <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                  <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-                </svg>
-              </button>
-            ` : `
-              <button onclick="openAddToPlaylistModal('${track.id}')" class="p-2 rounded-full text-white/50 hover:text-white transition active:scale-90" title="Ajouter à une playlist">
-                <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                  <path stroke-linecap="round" stroke-linejoin="round" d="M12 5v.01M12 12v.01M12 19v.01M12 6a1 1 0 110-2 1 1 0 010 2zm0 7a1 1 0 110-2 1 1 0 010 2zm0 7a1 1 0 110-2 1 1 0 010 2z" />
-                </svg>
-              </button>
-            `}
-          </div>
-        </div>
-      `;
-    }
-
-    function renderRecentCarousel() {
-      const container = document.getElementById('recentCarousel');
-      const recentTracks = Store.state.recentIds
-        .map(id => DEMO_TRACKS.find(t => t.id === id))
-        .filter(Boolean);
-
-      document.getElementById('recentCountLabel').textContent = `${recentTracks.length} titre${recentTracks.length > 1 ? 's' : ''}`;
-
-      if (recentTracks.length === 0) {
-        container.innerHTML = `<p class="text-xs text-[#8E8CA3]">Lance un morceau pour voir ton historique ici.</p>`;
-        return;
-      }
-
-      container.innerHTML = recentTracks.map(track => `
-        <div onclick="playTrackById('${track.id}', 'recent')" class="w-32 shrink-0 space-y-2 cursor-pointer group">
-          <div class="relative w-32 h-32 rounded-2xl overflow-hidden shadow-lg border border-white/10">
-            <img src="${track.cover}" alt="${track.title}" class="w-full h-full object-cover group-hover:scale-105 transition duration-500" onerror="this.src='https://placehold.co/300x300/16161F/FFFFFF?text=AUDIO'" />
-            <div class="absolute inset-0 bg-gradient-to-t from-black/70 via-transparent to-transparent"></div>
-            <div class="absolute bottom-2 right-2 w-8 h-8 rounded-full bg-[#A238FF] text-white flex items-center justify-center shadow-md opacity-95 group-hover:scale-110 transition">
-              <svg class="w-3.5 h-3.5 fill-current ml-0.5" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
-            </div>
-          </div>
-          <div>
-            <p class="text-xs font-bold text-white truncate">${track.title}</p>
-            <p class="text-[11px] text-[#8E8CA3] truncate">${track.artist}</p>
-          </div>
-        </div>
-      `).join('');
-    }
-
-    function renderRecommendations() {
-      const list = document.getElementById('recommendationsList');
-      list.innerHTML = DEMO_TRACKS.map(t => buildTrackRowHTML(t, 'catalog')).join('');
-    }
-
-    // =========================================================================
-    // 6. RECHERCHE & GENRES
-    // =========================================================================
-    function renderGenreGrid() {
-      const grid = document.getElementById('genreGrid');
-      grid.innerHTML = GENRE_TILES.map(g => `
-        <button onclick="selectGenreTile('${g.id}')" class="relative overflow-hidden h-24 rounded-2xl p-3.5 bg-gradient-to-br ${g.gradient} border border-white/10 text-left flex flex-col justify-between shadow-lg hover:scale-[1.02] active:scale-[0.98] transition">
-          <span class="text-[10px] font-semibold uppercase tracking-wider text-white/75">${g.tag}</span>
-          <span class="text-sm font-extrabold text-white leading-tight">${g.label}</span>
-          <div class="absolute -right-3 -bottom-3 w-14 h-14 rounded-full bg-white/15 blur-md pointer-events-none"></div>
-        </button>
-      `).join('');
-    }
-
-    function selectGenreTile(genreId) {
-      selectedGenre = genreId;
-      renderSearchView();
-    }
-
-    function resetGenreFilter() {
-      selectedGenre = null;
-      renderSearchView();
+    function extractYouTubeId(urlOrQuery) {
+      const regExp = /^.*(youtu.be\/|v\/|u\/\w\/|embed\/|watch\?v=|\&v=)([^#\&\?]*).*/;
+      const match = urlOrQuery.match(regExp);
+      return (match && match[2].length === 11) ? match[2] : null;
     }
 
     function onSearchInput(val) {
-      document.getElementById('clearSearchBtn').classList.toggle('hidden', val.trim().length === 0);
-      renderSearchView();
-    }
-
-    function clearSearchInput() {
-      document.getElementById('searchInput').value = '';
-      document.getElementById('clearSearchBtn').classList.add('hidden');
-      renderSearchView();
-    }
-
-    function renderSearchView() {
-      const query = document.getElementById('searchInput').value.trim();
-      const queryLower = query.toLowerCase();
-
-      const pipedBanner = document.getElementById('pipedSearchBanner');
-      const genreGridContainer = document.getElementById('genreGridContainer');
-      const resultsContainer = document.getElementById('searchResultsContainer');
-      const backBtn = document.getElementById('genreBackBtn');
-
-      if (query.length > 0) {
-        pipedBanner.classList.remove('hidden');
-        document.getElementById('pipedSearchText').textContent = `Rechercher "${query}"`;
-      } else {
-        pipedBanner.classList.add('hidden');
-      }
-
-      if (!query && !selectedGenre) {
-        genreGridContainer.classList.remove('hidden');
-        resultsContainer.classList.add('hidden');
-        return;
-      }
-
-      genreGridContainer.classList.add('hidden');
-      resultsContainer.classList.remove('hidden');
-
-      let filtered = DEMO_TRACKS;
-      if (selectedGenre && !query) {
-        backBtn.classList.remove('hidden');
-        document.getElementById('searchResultsHeading').textContent = selectedGenre;
-        filtered = DEMO_TRACKS.filter(t => t.genre === selectedGenre);
-      } else {
-        backBtn.classList.add('hidden');
-        document.getElementById('searchResultsHeading').textContent = `Résultats pour "${query}"`;
-        filtered = DEMO_TRACKS.filter(t =>
-          t.title.toLowerCase().includes(queryLower) ||
-          t.artist.toLowerCase().includes(queryLower) ||
-          t.genre.toLowerCase().includes(queryLower)
-        );
-      }
-
-      document.getElementById('searchResultsCount').textContent = `${filtered.length} titre${filtered.length > 1 ? 's' : ''}`;
+      const cleanVal = val.trim();
+      const ytId = extractYouTubeId(cleanVal);
       const listEl = document.getElementById('searchResultsList');
 
-      if (filtered.length === 0) {
+      if (ytId) {
+        // Lien YouTube collé détecté ! On ajoute et joue directement
         listEl.innerHTML = `
-          <div class="text-center py-10 px-4 rounded-2xl bg-[#16161F] border border-white/5 space-y-1.5">
-            <p class="text-sm font-bold text-white">Aucun résultat pour "${query}"</p>
-            <p class="text-xs text-[#8E8CA3]">Essaie un autre artiste ou un autre style.</p>
+          <div onclick="playCustomYouTube('${ytId}', '${cleanVal}')" class="p-3 rounded-2xl bg-purple-600/20 border border-purple-500 cursor-pointer flex items-center justify-between">
+            <div>
+              <p class="text-sm font-bold text-white">Lien YouTube détecté 🎵</p>
+              <p class="text-xs text-purple-300">ID: ${ytId}</p>
+            </div>
+            <span class="px-3 py-1 bg-purple-600 text-white text-xs font-bold rounded-full">Écouter</span>
           </div>
         `;
       } else {
-        listEl.innerHTML = filtered.map(t => buildTrackRowHTML(t, 'catalog')).join('');
+        const filtered = DEMO_TRACKS.filter(t => t.title.toLowerCase().includes(cleanVal.toLowerCase()));
+        listEl.innerHTML = filtered.map(t => buildTrackRow(t)).join('');
       }
     }
 
-    // =========================================================================
-    // 7. COUPS DE CŒUR (FAVORIS)
-    // =========================================================================
-    function handleToggleLike(trackId) {
-      const added = Store.toggleLike(trackId);
-      showToast(added ? 'Ajouté aux Coups de cœur' : 'Retiré des Coups de cœur');
-      refreshAllScreens();
+    function playCustomYouTube(videoId, title) {
+      const newTrack = { id: videoId, title: title || 'Vidéo YouTube', artist: 'YouTube Audio', duration: 200, cover: 'https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?auto=format&fit=crop&w=600&q=80' };
+      if (!DEMO_TRACKS.some(t => t.id === videoId)) DEMO_TRACKS.unshift(newTrack);
+      loadTrack(newTrack, true);
     }
 
-    function toggleLikeCurrentTrack() {
-      if (!currentTrack) return;
-      handleToggleLike(currentTrack.id);
-    }
-
-    function renderFavoritesView() {
-      const likedTracks = Store.state.likedIds
-        .map(id => DEMO_TRACKS.find(t => t.id === id))
-        .filter(Boolean);
-
-      document.getElementById('favoritesCountText').textContent = `${likedTracks.length} titre${likedTracks.length > 1 ? 's' : ''} enregistré${likedTracks.length > 1 ? 's' : ''}`;
-
-      const listEl = document.getElementById('favoritesTrackList');
-      if (likedTracks.length === 0) {
-        listEl.innerHTML = `
-          <div class="text-center py-12 px-4 rounded-3xl bg-[#16161F] border border-white/5 space-y-2">
-            <p class="text-sm font-bold text-white">Aucun coup de cœur</p>
-            <p class="text-xs text-[#8E8CA3]">Appuie sur le cœur d'un morceau pour le retrouver ici.</p>
-          </div>
-        `;
-      } else {
-        listEl.innerHTML = likedTracks.map(t => buildTrackRowHTML(t, 'favorites')).join('');
-      }
-    }
-
-    function playFavoritesShuffle() {
-      const likedTracks = Store.state.likedIds
-        .map(id => DEMO_TRACKS.find(t => t.id === id))
-        .filter(Boolean);
-
-      if (likedTracks.length === 0) {
-        showToast('Ajoute d’abord des coups de cœur');
-        return;
-      }
-      currentQueue = [...likedTracks].sort(() => Math.random() - 0.5);
-      currentIndex = 0;
-      loadTrack(currentQueue[0], true);
-      showToast('Lecture aléatoire des Coups de cœur');
-    }
-
-    // =========================================================================
-    // 8. PLAYLISTS
-    // =========================================================================
-    function renderPlaylistsView() {
-      const area = document.getElementById('playlistsContentArea');
-
-      if (activePlaylistDetailId) {
-        const pl = Store.state.playlists.find(p => p.id === activePlaylistDetailId);
-        if (!pl) {
-          activePlaylistDetailId = null;
-          renderPlaylistsView();
-          return;
-        }
-        const tracks = pl.trackIds.map(id => DEMO_TRACKS.find(t => t.id === id)).filter(Boolean);
-        const heroCover = tracks[0] ? tracks[0].cover : 'https://images.unsplash.com/photo-1614613535308-eb5fbd3d2c17?auto=format&fit=crop&w=400&q=80';
-
-        area.innerHTML = `
-          <div class="space-y-4">
-            <button onclick="activePlaylistDetailId = null; renderPlaylistsView();" class="inline-flex items-center gap-1.5 text-xs font-semibold text-[#8E8CA3] hover:text-white">
-              <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7" />
-              </svg>
-              <span>Retour aux playlists</span>
-            </button>
-
-            <div class="flex items-center gap-4 p-4 rounded-3xl bg-[#16161F] border border-white/10">
-              <img src="${heroCover}" alt="${pl.name}" class="w-20 h-20 rounded-2xl object-cover shadow-lg shrink-0" />
-              <div class="min-w-0 flex-1 space-y-1.5">
-                <h2 class="text-xl font-extrabold text-white truncate">${pl.name}</h2>
-                <p class="text-xs text-[#8E8CA3]">${tracks.length} titre${tracks.length > 1 ? 's' : ''}</p>
-                <div class="flex items-center gap-2 pt-1">
-                  <button onclick="playPlaylistById('${pl.id}')" class="px-4 py-1.5 rounded-full bg-gradient-to-r from-[#A238FF] to-[#FF2E93] text-white text-xs font-bold shadow-md">
-                    Écouter
-                  </button>
-                  <button onclick="handleDeletePlaylist('${pl.id}')" class="px-3 py-1.5 rounded-full bg-white/10 hover:bg-red-500/20 text-xs font-semibold text-red-300">
-                    Supprimer
-                  </button>
-                </div>
-              </div>
-            </div>
-
-            <div class="space-y-2">
-              ${tracks.length === 0
-                ? `<p class="text-center py-8 text-xs text-[#8E8CA3]">Playlist vide. Appuie sur ⋮ à côté d'un titre pour l'ajouter.</p>`
-                : tracks.map(t => buildTrackRowHTML(t, `playlist:${pl.id}`, pl.id)).join('')
-              }
+    function buildTrackRow(track) {
+      return `
+        <div onclick="playTrackById('${track.id}')" class="flex items-center justify-between gap-3 p-2.5 rounded-2xl bg-[#16161F] hover:bg-[#1F1F2C] cursor-pointer">
+          <div class="flex items-center gap-3 min-w-0 flex-1">
+            <img src="${track.cover}" class="w-12 h-12 rounded-xl object-cover" />
+            <div class="min-w-0 flex-1">
+              <p class="text-sm font-bold text-white truncate">${track.title}</p>
+              <p class="text-xs text-[#8E8CA3] truncate">${track.artist}</p>
             </div>
           </div>
-        `;
-        return;
-      }
-
-      if (Store.state.playlists.length === 0) {
-        area.innerHTML = `
-          <div class="text-center py-12 px-4 rounded-3xl bg-[#16161F] border border-white/5 space-y-2">
-            <p class="text-sm font-bold text-white">Aucune playlist</p>
-            <p class="text-xs text-[#8E8CA3]">Clique sur "+ Créer une playlist" pour démarrer.</p>
-          </div>
-        `;
-        return;
-      }
-
-      area.innerHTML = `
-        <div class="grid grid-cols-2 gap-3">
-          ${Store.state.playlists.map(pl => {
-            const firstTrack = DEMO_TRACKS.find(t => t.id === pl.trackIds[0]);
-            const cover = firstTrack ? firstTrack.cover : 'https://images.unsplash.com/photo-1614613535308-eb5fbd3d2c17?auto=format&fit=crop&w=400&q=80';
-            return `
-              <div onclick="activePlaylistDetailId = '${pl.id}'; renderPlaylistsView();" class="group rounded-2xl bg-[#16161F] hover:bg-[#1F1F2C] border border-white/[0.06] p-2.5 space-y-2.5 cursor-pointer transition">
-                <div class="relative aspect-square w-full rounded-xl overflow-hidden shadow-md">
-                  <img src="${cover}" alt="${pl.name}" class="w-full h-full object-cover group-hover:scale-105 transition duration-500" />
-                  <button onclick="event.stopPropagation(); playPlaylistById('${pl.id}')" class="absolute bottom-2 right-2 w-9 h-9 rounded-full bg-gradient-to-r from-[#A238FF] to-[#FF2E93] text-white flex items-center justify-center shadow-lg opacity-95 hover:scale-110 transition">
-                    <svg class="w-4 h-4 fill-current ml-0.5" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
-                  </button>
-                </div>
-                <div class="px-0.5">
-                  <p class="text-xs font-bold text-white truncate">${pl.name}</p>
-                  <p class="text-[11px] text-[#8E8CA3]">${pl.trackIds.length} titre${pl.trackIds.length > 1 ? 's' : ''}</p>
-                </div>
-              </div>
-            `;
-          }).join('')}
         </div>
       `;
     }
 
-    function openCreatePlaylistModal() {
-      const modal = document.getElementById('createPlaylistModal');
-      modal.classList.remove('hidden');
-      modal.classList.add('flex');
-      document.getElementById('playlistNameInput').value = '';
-      setTimeout(() => document.getElementById('playlistNameInput').focus(), 100);
+    function renderRecent() {
+      const container = document.getElementById('recentCarousel');
+      const tracks = Store.state.recentIds.map(id => DEMO_TRACKS.find(t => t.id === id)).filter(Boolean);
+      container.innerHTML = tracks.map(t => `
+        <div onclick="playTrackById('${t.id}')" class="w-32 shrink-0 space-y-2 cursor-pointer">
+          <img src="${t.cover}" class="w-32 h-32 rounded-2xl object-cover shadow-lg" />
+          <p class="text-xs font-bold text-white truncate">${t.title}</p>
+        </div>
+      `).join('');
     }
 
-    function closeCreatePlaylistModal() {
-      const modal = document.getElementById('createPlaylistModal');
-      modal.classList.add('hidden');
-      modal.classList.remove('flex');
+    function renderCatalog() {
+      document.getElementById('recommendationsList').innerHTML = DEMO_TRACKS.map(t => buildTrackRow(t)).join('');
     }
 
-    function confirmCreatePlaylist() {
-      const name = document.getElementById('playlistNameInput').value.trim();
-      if (!name) {
-        showToast('Saisis un nom de playlist');
-        return;
-      }
-      Store.createPlaylist(name, pendingTrackIdForPlaylist);
-      pendingTrackIdForPlaylist = null;
-      closeCreatePlaylistModal();
-      refreshAllScreens();
-      showToast(`Playlist "${name}" créée`);
+    function renderFavorites() {
+      const tracks = Store.state.likedIds.map(id => DEMO_TRACKS.find(t => t.id === id)).filter(Boolean);
+      document.getElementById('favoritesCountText').textContent = `${tracks.length} titre(s) enregistré(s)`;
+      document.getElementById('favoritesTrackList').innerHTML = tracks.map(t => buildTrackRow(t)).join('');
     }
 
-    function handleDeletePlaylist(plId) {
-      Store.deletePlaylist(plId);
-      activePlaylistDetailId = null;
-      refreshAllScreens();
-      showToast('Playlist supprimée');
-    }
-
-    function removeTrackFromPlaylist(plId, trackId) {
-      Store.toggleTrackInPlaylist(plId, trackId);
-      refreshAllScreens();
-      showToast('Titre retiré de la playlist');
-    }
-
-    function playPlaylistById(plId) {
-      const pl = Store.state.playlists.find(p => p.id === plId);
-      if (!pl || pl.trackIds.length === 0) {
-        showToast('Cette playlist est vide');
-        return;
-      }
-      const tracks = pl.trackIds.map(id => DEMO_TRACKS.find(t => t.id === id)).filter(Boolean);
-      currentQueue = tracks;
-      currentIndex = 0;
-      loadTrack(currentQueue[0], true);
-    }
-
-    function openAddToPlaylistModal(trackId) {
-      pendingTrackIdForPlaylist = trackId;
-      const track = DEMO_TRACKS.find(t => t.id === trackId);
-      document.getElementById('addModalTrackSubtitle').textContent = track ? `${track.title} — ${track.artist}` : '';
-
-      const listEl = document.getElementById('addModalPlaylistsList');
-      listEl.innerHTML = Store.state.playlists.map(pl => {
-        const exists = pl.trackIds.includes(trackId);
-        return `
-          <button onclick="handleToggleTrackInPlaylist('${pl.id}', '${trackId}')" class="w-full flex items-center justify-between p-3 rounded-2xl bg-[#0B0B0F] hover:bg-white/[0.06] border border-white/10 text-left transition">
-            <div>
-              <p class="text-xs font-bold text-white">${pl.name}</p>
-              <p class="text-[11px] text-[#8E8CA3]">${pl.trackIds.length} titre${pl.trackIds.length > 1 ? 's' : ''}</p>
-            </div>
-            <span class="px-2.5 py-1 rounded-full text-[11px] font-bold ${exists ? 'bg-emerald-500/20 text-emerald-300' : 'bg-white/10 text-white/75'}">
-              ${exists ? 'Ajouté ✓' : '+ Ajouter'}
-            </span>
-          </button>
-        `;
-      }).join('');
-
-      const modal = document.getElementById('addToPlaylistModal');
-      modal.classList.remove('hidden');
-      modal.classList.add('flex');
-    }
-
-    function closeAddToPlaylistModal() {
-      const modal = document.getElementById('addToPlaylistModal');
-      modal.classList.add('hidden');
-      modal.classList.remove('flex');
-    }
-
-    function handleToggleTrackInPlaylist(plId, trackId) {
-      const added = Store.toggleTrackInPlaylist(plId, trackId);
-      showToast(added ? 'Ajouté à la playlist' : 'Retiré de la playlist');
-      openAddToPlaylistModal(trackId);
-      refreshAllScreens();
-    }
-
-    // =========================================================================
-    // 9. CONTRÔLES DU LECTEUR AUDIO
-    // =========================================================================
-    function startFlowMix() {
-      const liked = Store.state.likedIds.map(id => DEMO_TRACKS.find(t => t.id === id)).filter(Boolean);
-      const others = DEMO_TRACKS.filter(t => !Store.state.likedIds.includes(t.id));
-      currentQueue = [...liked, ...others].sort(() => Math.random() - 0.5);
-      currentIndex = 0;
-      loadTrack(currentQueue[0], true);
-      showToast('Mon Flow lancé');
-    }
-
-    function playAllRecommendations() {
-      currentQueue = [...DEMO_TRACKS];
-      currentIndex = 0;
-      loadTrack(currentQueue[0], true);
-    }
-
-    function playTrackById(trackId, context = 'catalog') {
-      if (context === 'favorites') {
-        currentQueue = Store.state.likedIds.map(id => DEMO_TRACKS.find(t => t.id === id)).filter(Boolean);
-      } else if (context === 'recent') {
-        currentQueue = Store.state.recentIds.map(id => DEMO_TRACKS.find(t => t.id === id)).filter(Boolean);
-      } else if (context.startsWith('playlist:')) {
-        const plId = context.split(':')[1];
-        const pl = Store.state.playlists.find(p => p.id === plId);
-        currentQueue = pl ? pl.trackIds.map(id => DEMO_TRACKS.find(t => t.id === id)).filter(Boolean) : [...DEMO_TRACKS];
-      } else {
-        currentQueue = [...DEMO_TRACKS];
-      }
-
-      const idx = currentQueue.findIndex(t => t.id === trackId);
-      currentIndex = idx !== -1 ? idx : 0;
-      loadTrack(currentQueue[currentIndex], true);
+    function playTrackById(id) {
+      const track = DEMO_TRACKS.find(t => t.id === id);
+      if (track) loadTrack(track, true);
     }
 
     function loadTrack(track, autoPlay = true) {
-      if (!track) return;
       currentTrack = track;
-      elapsedSec = 0;
-
       document.getElementById('miniCoverImg').src = track.cover;
       document.getElementById('miniTitleText').textContent = track.title;
       document.getElementById('miniArtistText').textContent = track.artist;
-
       document.getElementById('fullCoverImg').src = track.cover;
       document.getElementById('fullTitleText').textContent = track.title;
       document.getElementById('fullArtistText').textContent = track.artist;
-      document.getElementById('fullScrubber').max = track.duration;
-      document.getElementById('fullScrubber').value = 0;
-      document.getElementById('miniProgressFill').style.width = '0%';
-      document.getElementById('timeElapsedLabel').textContent = '0:00';
-      document.getElementById('timeRemainingLabel').textContent = `-${formatSeconds(track.duration)}`;
 
-      document.getElementById('topAmbientGlow').style.background = `radial-gradient(circle, ${track.glow} 0%, #FF2E93 65%, transparent 100%)`;
-      document.getElementById('fullPlayerGlow').style.background = `radial-gradient(circle at 50% 28%, ${track.glow}, #0B0B0F 76%)`;
-
-      if (autoPlay) {
-        Store.recordRecent(track.id);
-        updateLockscreenMediaSession(track);
-        isPlaying = true;
-        startPlaybackTicker();
-        playAmbientSynth(track.toneFreq);
-      } else {
-        isPlaying = false;
-        stopPlaybackTicker();
-        stopAmbientSynth();
+      if (isApiReady && ytPlayer) {
+        if (autoPlay) {
+          ytPlayer.loadVideoById(track.id);
+          isPlaying = true;
+        } else {
+          ytPlayer.cueVideoById(track.id);
+          isPlaying = false;
+        }
       }
 
+      Store.state.recentIds = [track.id, ...Store.state.recentIds.filter(i => i !== track.id)].slice(0, 10);
+      Store.persist();
+      renderRecent();
       syncPlayPauseVisuals();
-      refreshAllScreens();
     }
 
     function togglePlayPause() {
-      if (!currentTrack) return;
-      isPlaying = !isPlaying;
+      if (!ytPlayer) return;
       if (isPlaying) {
-        Store.recordRecent(currentTrack.id);
-        startPlaybackTicker();
-        playAmbientSynth(currentTrack.toneFreq);
+        ytPlayer.pauseVideo();
+        isPlaying = false;
       } else {
-        stopPlaybackTicker();
-        stopAmbientSynth();
+        ytPlayer.playVideo();
+        isPlaying = true;
       }
       syncPlayPauseVisuals();
-      refreshAllScreens();
     }
 
-    function startPlaybackTicker() {
-      stopPlaybackTicker();
-      tickerInterval = setInterval(() => {
-        if (!isPlaying || !currentTrack) return;
-        elapsedSec += 0.25;
-        if (elapsedSec >= currentTrack.duration) {
-          if (isRepeat) {
-            elapsedSec = 0;
-          } else {
-            nextTrack();
-            return;
-          }
-        }
-        updateScrubberUI();
-      }, 250);
-    }
-
-    function stopPlaybackTicker() {
-      if (tickerInterval) {
-        clearInterval(tickerInterval);
-        tickerInterval = null;
+    function onPlayerStateChange(event) {
+      if (event.data === YT.PlayerState.PLAYING) {
+        isPlaying = true;
+      } else if (event.data === YT.PlayerState.PAUSED) {
+        isPlaying = false;
+      } else if (event.data === YT.PlayerState.ENDED) {
+        nextTrack();
       }
-    }
-
-    function onScrubSeek(val) {
-      elapsedSec = Number(val);
-      updateScrubberUI();
-    }
-
-    function updateScrubberUI() {
-      if (!currentTrack) return;
-      const pct = Math.min(100, (elapsedSec / currentTrack.duration) * 100);
-      document.getElementById('miniProgressFill').style.width = `${pct}%`;
-      document.getElementById('fullScrubber').value = elapsedSec;
-      document.getElementById('timeElapsedLabel').textContent = formatSeconds(elapsedSec);
-      const remaining = Math.max(0, currentTrack.duration - elapsedSec);
-      document.getElementById('timeRemainingLabel').textContent = `-${formatSeconds(remaining)}`;
+      syncPlayPauseVisuals();
     }
 
     function nextTrack() {
-      if (currentQueue.length === 0) return;
-      if (isShuffle) {
-        currentIndex = Math.floor(Math.random() * currentQueue.length);
-      } else {
-        currentIndex = (currentIndex + 1) % currentQueue.length;
-      }
-      loadTrack(currentQueue[currentIndex], true);
+      const idx = DEMO_TRACKS.findIndex(t => t.id === currentTrack.id);
+      const nextIdx = (idx + 1) % DEMO_TRACKS.length;
+      loadTrack(DEMO_TRACKS[nextIdx], true);
     }
 
     function prevTrack() {
-      if (elapsedSec > 4) {
-        elapsedSec = 0;
-        updateScrubberUI();
-        return;
-      }
-      currentIndex = (currentIndex - 1 + currentQueue.length) % currentQueue.length;
-      loadTrack(currentQueue[currentIndex], true);
-    }
-
-    function toggleShuffle() {
-      isShuffle = !isShuffle;
-      const btn = document.getElementById('shuffleToggleBtn');
-      btn.classList.toggle('text-[#A238FF]', isShuffle);
-      btn.classList.toggle('text-white/60', !isShuffle);
-      showToast(isShuffle ? 'Aléatoire activé' : 'Aléatoire désactivé');
-    }
-
-    function toggleRepeat() {
-      isRepeat = !isRepeat;
-      const btn = document.getElementById('repeatToggleBtn');
-      btn.classList.toggle('text-[#A238FF]', isRepeat);
-      btn.classList.toggle('text-white/60', !isRepeat);
-      showToast(isRepeat ? 'Répétition activée' : 'Répétition désactivée');
+      const idx = DEMO_TRACKS.findIndex(t => t.id === currentTrack.id);
+      const prevIdx = (idx - 1 + DEMO_TRACKS.length) % DEMO_TRACKS.length;
+      loadTrack(DEMO_TRACKS[prevIdx], true);
     }
 
     function syncPlayPauseVisuals() {
-      const miniIcon = document.getElementById('miniPlayPauseIcon');
-      const fullIcon = document.getElementById('fullPlayPauseIcon');
-      const eq = document.getElementById('miniEqualizer');
-
       const playSVG = '<path d="M8 5v14l11-7z"/>';
       const pauseSVG = '<path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/>';
-
-      miniIcon.innerHTML = isPlaying ? pauseSVG : playSVG;
-      fullIcon.innerHTML = isPlaying ? pauseSVG : playSVG;
-      miniIcon.classList.toggle('ml-0.5', !isPlaying);
-      fullIcon.classList.toggle('ml-0.5', !isPlaying);
-      eq.classList.toggle('hidden', !isPlaying);
+      document.getElementById('miniPlayPauseIcon').innerHTML = isPlaying ? pauseSVG : playSVG;
     }
 
-    function updatePlayerHeartButtons() {
-      if (!currentTrack) return;
-      const isLiked = Store.state.likedIds.includes(currentTrack.id);
-      [document.getElementById('miniHeartBtn'), document.getElementById('fullHeartBtn')].forEach(btn => {
-        if (!btn) return;
-        const svg = btn.querySelector('svg');
-        btn.classList.toggle('text-[#FF2E93]', isLiked);
-        btn.classList.toggle('text-white/70', !isLiked);
-        svg.classList.toggle('fill-current', isLiked);
-      });
+    function startFlowMix() {
+      const randomTrack = DEMO_TRACKS[Math.floor(Math.random() * DEMO_TRACKS.length)];
+      loadTrack(randomTrack, true);
+    }
+
+    function playFavoritesShuffle() {
+      const liked = Store.state.likedIds.map(id => DEMO_TRACKS.find(t => t.id === id)).filter(Boolean);
+      if (liked.length > 0) loadTrack(liked[0], true);
     }
 
     function openFullPlayer() {
-      const modal = document.getElementById('fullPlayerModal');
-      modal.classList.remove('hidden');
-      modal.classList.add('flex');
+      document.getElementById('fullPlayerModal').classList.remove('hidden');
+      document.getElementById('fullPlayerModal').classList.add('flex');
     }
 
     function closeFullPlayer() {
-      const modal = document.getElementById('fullPlayerModal');
-      modal.classList.add('hidden');
-      modal.classList.remove('flex');
-    }
-
-    // =========================================================================
-    // 10. MODALES & BACKUP JSON
-    // =========================================================================
-    function openProfileModal() {
-      document.getElementById('statFavCount').textContent = Store.state.likedIds.length;
-      document.getElementById('statPlaylistCount').textContent = Store.state.playlists.length;
-      document.getElementById('statRecentCount').textContent = Store.state.recentIds.length;
-
-      const modal = document.getElementById('profileCloudModal');
-      modal.classList.remove('hidden');
-      modal.classList.add('flex');
-    }
-
-    function closeProfileModal() {
-      const modal = document.getElementById('profileCloudModal');
-      modal.classList.add('hidden');
-      modal.classList.remove('flex');
+      document.getElementById('fullPlayerModal').classList.add('hidden');
+      document.getElementById('fullPlayerModal').classList.remove('flex');
     }
 
     function openEngineModal() {
-      const modal = document.getElementById('audioEngineModal');
-      modal.classList.remove('hidden');
-      modal.classList.add('flex');
+      document.getElementById('audioEngineModal').classList.remove('hidden');
+      document.getElementById('audioEngineModal').classList.add('flex');
     }
 
     function closeEngineModal() {
-      const modal = document.getElementById('audioEngineModal');
-      modal.classList.add('hidden');
-      modal.classList.remove('flex');
+      document.getElementById('audioEngineModal').classList.add('hidden');
+      document.getElementById('audioEngineModal').classList.remove('flex');
+    }
+
+    function openProfileModal() {
+      document.getElementById('profileCloudModal').classList.remove('hidden');
+      document.getElementById('profileCloudModal').classList.add('flex');
+    }
+
+    function closeProfileModal() {
+      document.getElementById('profileCloudModal').classList.add('hidden');
+      document.getElementById('profileCloudModal').classList.remove('flex');
     }
 
     function exportBackupJSON() {
-      const payload = {
-        app: 'MyMusic',
-        exportedAt: new Date().toISOString(),
-        data: Store.state
-      };
-      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+      const blob = new Blob([JSON.stringify(Store.state, null, 2)], { type: 'application/json' });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `mymusic-backup-${new Date().toISOString().slice(0, 10)}.json`;
+      a.download = 'mymusic-backup.json';
       a.click();
-      URL.revokeObjectURL(url);
-      showToast('Sauvegarde JSON téléchargée');
-    }
-
-    function importBackupJSON(event) {
-      const file = event.target.files[0];
-      if (!file) return;
-      const reader = new FileReader();
-      reader.onload = (e) => {
-        try {
-          const parsed = JSON.parse(e.target.result);
-          if (parsed && parsed.data) {
-            Store.state.likedIds = parsed.data.likedIds || [];
-            Store.state.recentIds = parsed.data.recentIds || [];
-            Store.state.playlists = parsed.data.playlists || [];
-            Store.persist();
-            refreshAllScreens();
-            openProfileModal();
-            showToast('Données restaurées avec succès');
-          }
-        } catch (err) {
-          showToast('Fichier JSON invalide');
-        }
-      };
-      reader.readAsText(file);
-    }
-
-    // =========================================================================
-    // 11. TOAST NOTIFICATION
-    // =========================================================================
-    let toastTimer = null;
-    function showToast(msg) {
-      const banner = document.getElementById('toastBanner');
-      document.getElementById('toastText').textContent = msg;
-      banner.classList.remove('opacity-0', '-translate-y-2');
-      banner.classList.add('opacity-100', 'translate-y-0');
-
-      clearTimeout(toastTimer);
-      toastTimer = setTimeout(() => {
-        banner.classList.add('opacity-0', '-translate-y-2');
-        banner.classList.remove('opacity-100', 'translate-y-0');
-      }, 2200);
     }
   </script>
 </body>
