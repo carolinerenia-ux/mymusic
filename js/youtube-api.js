@@ -1,0 +1,189 @@
+// Accès à YouTube : recherche et tendances (API officielle, clé nécessaire),
+// et ajout d'un titre par son lien (sans clé).
+
+import { isVideoId } from './library.js';
+
+const API = 'https://www.googleapis.com/youtube/v3/';
+const KEY_STORAGE = 'mm_yt_key';
+const CACHE_STORAGE = 'mm_yt_cache';
+const COUNT_STORAGE = 'mm_yt_count';
+const CACHE_TIME = 24 * 60 * 60 * 1000;
+const CACHE_MAX = 80; // assez pour tous les genres et les autres recherches
+const TIMEOUT = 8000;
+
+export const getKey = () => localStorage.getItem(KEY_STORAGE) || '';
+
+export function setKey(key) {
+  if (key) localStorage.setItem(KEY_STORAGE, key);
+  else localStorage.removeItem(KEY_STORAGE);
+}
+
+function readJSON(key) {
+  try {
+    return JSON.parse(localStorage.getItem(key)) || {};
+  } catch {
+    return {};
+  }
+}
+
+// Le quota repart à zéro à minuit, heure du Pacifique.
+const quotaDay = () => new Date().toLocaleDateString('en-CA', { timeZone: 'America/Los_Angeles' });
+
+export function searchesToday() {
+  const count = readJSON(COUNT_STORAGE);
+  return count.day === quotaDay() ? count.n : 0;
+}
+
+function countSearch() {
+  localStorage.setItem(COUNT_STORAGE, JSON.stringify({ day: quotaDay(), n: searchesToday() + 1 }));
+}
+
+const inFlight = new Map();
+
+// Garde les résultats 24 h et évite les demandes en double.
+function cached(key, load) {
+  const hit = readJSON(CACHE_STORAGE)[key];
+  if (hit && Date.now() - hit.at < CACHE_TIME) return Promise.resolve(hit.tracks);
+  if (inFlight.has(key)) return inFlight.get(key);
+
+  const request = load().then((tracks) => {
+    const entries = Object.entries({ ...readJSON(CACHE_STORAGE), [key]: { at: Date.now(), tracks } })
+      .filter(([, v]) => Date.now() - v.at < CACHE_TIME)
+      .sort((a, b) => b[1].at - a[1].at)
+      .slice(0, CACHE_MAX);
+    try {
+      localStorage.setItem(CACHE_STORAGE, JSON.stringify(Object.fromEntries(entries)));
+    } catch { /* stockage plein : on continue sans cache */ }
+    return tracks;
+  }).finally(() => inFlight.delete(key));
+
+  inFlight.set(key, request);
+  return request;
+}
+
+async function getJSON(url) {
+  let res;
+  try {
+    res = await fetch(url, { signal: AbortSignal.timeout(TIMEOUT) });
+  } catch {
+    throw new Error('YouTube ne répond pas. Vérifie ta connexion.');
+  }
+  const data = await res.json().catch(() => ({}));
+  return { res, data };
+}
+
+async function call(path, params) {
+  const key = getKey();
+  if (!key) throw new Error('Ajoute ta clé YouTube pour lancer une recherche.');
+  const { res, data } = await getJSON(`${API}${path}?${new URLSearchParams({ ...params, key })}`);
+  if (res.ok) return data;
+
+  const error = data.error || {};
+  const reasons = JSON.stringify([error.errors, error.details, error.status]);
+  if (/quota|rateLimit|RESOURCE_EXHAUSTED/i.test(reasons) || res.status === 429) {
+    throw new Error('Limite YouTube atteinte. Réessaie plus tard ou colle un lien YouTube.');
+  }
+  if (/API_KEY_INVALID|keyInvalid/i.test(reasons)) throw new Error('Clé YouTube non valide.');
+  if (/REFERRER|referer/i.test(reasons)) throw new Error("Cette clé n'autorise pas l'adresse de MyMusic.");
+  if (/accessNotConfigured|SERVICE_DISABLED/i.test(reasons)) {
+    throw new Error("YouTube Data API v3 n'est pas activée pour cette clé.");
+  }
+  throw new Error(`YouTube a refusé la demande (erreur ${res.status}).`);
+}
+
+function parseDuration(iso = '') {
+  const m = iso.match(/^P(?:(\d+)D)?T?(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?$/);
+  if (!m) return 0;
+  const [, d = 0, h = 0, min = 0, s = 0] = m;
+  return d * 86400 + h * 3600 + min * 60 + Number(s);
+}
+
+function toTrack(item) {
+  const thumbs = item.snippet.thumbnails || {};
+  return {
+    id: item.id,
+    title: item.snippet.title,
+    artist: item.snippet.channelTitle.replace(/ - Topic$/, ''),
+    cover: (thumbs.maxres || thumbs.medium || thumbs.high || thumbs.default || {}).url || '',
+    duration: parseDuration(item.contentDetails?.duration),
+    fetchedAt: Date.now()
+  };
+}
+
+export async function fetchTracks(ids) {
+  const tracks = [];
+  for (let i = 0; i < ids.length; i += 50) {
+    const data = await call('videos', {
+      part: 'snippet,contentDetails',
+      id: ids.slice(i, i + 50).join(',')
+    });
+    tracks.push(...data.items.map(toTrack));
+  }
+  return tracks;
+}
+
+export function searchMusic(query) {
+  return cached(`s:${query.trim().toLowerCase()}`, async () => {
+    const data = await call('search', {
+      part: 'snippet',
+      type: 'video',
+      videoCategoryId: '10', // Musique
+      regionCode: 'FR',
+      maxResults: '25',
+      q: query
+    });
+    countSearch();
+    const ids = data.items.map((item) => item.id.videoId).filter(isVideoId);
+    if (!ids.length) return [];
+    const byId = new Map((await fetchTracks(ids)).map((t) => [t.id, t]));
+    return ids.map((id) => byId.get(id)).filter(Boolean);
+  });
+}
+
+// N'utilise pas le quota de recherche.
+export function trendingMusic() {
+  return cached('trending', async () => {
+    const data = await call('videos', {
+      part: 'snippet,contentDetails',
+      chart: 'mostPopular',
+      videoCategoryId: '10',
+      regionCode: 'FR',
+      maxResults: '25'
+    });
+    return data.items.map(toTrack);
+  });
+}
+
+export function parseVideoLink(text) {
+  let url;
+  try {
+    url = new URL(text.trim());
+  } catch {
+    return null;
+  }
+  const host = url.hostname.replace(/^(www|m|music)\./, '');
+  let id = null;
+  if (host === 'youtu.be') id = url.pathname.slice(1).split('/')[0];
+  else if (host === 'youtube.com') {
+    id = url.pathname === '/watch'
+      ? url.searchParams.get('v')
+      : (url.pathname.match(/^\/(?:shorts|live)\/([^/]+)/) || [])[1];
+  }
+  return isVideoId(id) ? id : null;
+}
+
+// Infos d'un titre à partir de son lien, sans clé ni quota.
+export async function trackFromLink(id) {
+  const link = encodeURIComponent(`https://www.youtube.com/watch?v=${id}`);
+  const { res, data } = await getJSON(`https://www.youtube.com/oembed?format=json&url=${link}`);
+  if (!res.ok) throw new Error('Cette vidéo est introuvable ou privée.');
+  return {
+    id,
+    title: data.title,
+    artist: String(data.author_name || '').replace(/ - Topic$/, ''),
+    // Même image en format large, sans bandes noires en haut et en bas.
+    cover: String(data.thumbnail_url || '').replace('/hqdefault.', '/mqdefault.'),
+    duration: 0,
+    fetchedAt: Date.now()
+  };
+}

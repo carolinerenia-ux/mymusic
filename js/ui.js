@@ -1,0 +1,801 @@
+// Affichage, actions et démarrage de l'application.
+
+import { Store } from './store.js';
+import { Player, MAX_QUEUE, shuffled } from './player.js';
+import { Discover } from './discover.js';
+import { Cloud } from './cloud.js';
+import { GENRES } from './genres.js';
+import * as YT from './youtube-api.js';
+
+const RECO_COUNT = 10;
+
+const $ = (id) => document.getElementById(id);
+const esc = (value) => String(value).replace(/[&<>"']/g, (c) => (
+  { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]
+));
+const plural = (n, word = 'titre') => `${n} ${word}${n > 1 ? 's' : ''}`;
+const FALLBACK_COVER = 'icons/icon-512.png';
+const PLAYLIST_COVER = 'https://images.unsplash.com/photo-1614613535308-eb5fbd3d2c17?auto=format&fit=crop&w=400&q=80';
+const coverOf = (track) => track?.cover || FALLBACK_COVER;
+
+const ICON = {
+  heart: '<path stroke-linecap="round" stroke-linejoin="round" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z" />',
+  trash: '<path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />',
+  more: '<path stroke-linecap="round" stroke-linejoin="round" d="M12 5v.01M12 12v.01M12 19v.01M12 6a1 1 0 110-2 1 1 0 010 2zm0 7a1 1 0 110-2 1 1 0 010 2zm0 7a1 1 0 110-2 1 1 0 010 2z" />',
+  back: '<path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7" />',
+  play: '<path d="M8 5v14l11-7z"/>'
+};
+
+const view = {
+  genre: null,
+  openPlaylist: null,
+  pendingTrack: null,
+  recommendations: [],
+  recoStatus: '',
+  flowBusy: false,
+  flowTried: false,
+  // query : recherche affichée ; token : ignore les réponses arrivées trop tard.
+  search: { query: '', ids: [], loading: false, error: '', token: 0 }
+};
+
+// ---------------------------------------------------------------- Outils
+function formatSeconds(sec) {
+  const h = Math.floor(sec / 3600);
+  const m = Math.floor((sec % 3600) / 60);
+  const s = String(Math.floor(sec % 60)).padStart(2, '0');
+  return h ? `${h}:${String(m).padStart(2, '0')}:${s}` : `${m}:${s}`;
+}
+
+function glowOf(id) {
+  let hash = 0;
+  for (const c of id) hash = (hash * 31 + c.charCodeAt(0)) >>> 0;
+  return `hsl(${hash % 360} 85% 58%)`;
+}
+
+let toastTimer;
+function showToast(message) {
+  const banner = $('toastBanner');
+  $('toastText').textContent = message;
+  banner.classList.remove('opacity-0', '-translate-y-2');
+  banner.classList.add('opacity-100', 'translate-y-0');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => {
+    banner.classList.add('opacity-0', '-translate-y-2');
+    banner.classList.remove('opacity-100', 'translate-y-0');
+  }, 2800);
+}
+
+function toggleModal(id, open) {
+  $(id).classList.toggle('hidden', !open);
+  $(id).classList.toggle('flex', open);
+}
+
+const emptyCard = (title, text) => `
+  <div class="text-center py-10 px-4 rounded-2xl bg-[#16161F] border border-white/5 space-y-1.5">
+    <p class="text-sm font-bold text-white">${esc(title)}</p>
+    <p class="text-xs text-[#8E8CA3]">${esc(text)}</p>
+  </div>`;
+
+// ---------------------------------------------------------------- Listes
+function trackRow(track, context, playlistId = null) {
+  const liked = Store.isLiked(track.id);
+  const current = Player.currentId === track.id;
+  const id = esc(track.id);
+  return `
+    <div data-action="playTrack" data-id="${id}" data-context="${esc(context)}" class="flex items-center justify-between gap-3 p-2.5 rounded-2xl ${current ? 'bg-white/[0.09] border border-purple-500/35' : 'bg-[#16161F]/75 hover:bg-[#1F1F2C] border border-transparent'} cursor-pointer transition active:scale-[0.99]">
+      <div class="flex items-center gap-3 min-w-0 flex-1">
+        <div class="relative w-12 h-12 rounded-xl overflow-hidden shrink-0 shadow-md">
+          <img src="${esc(coverOf(track))}" alt="" loading="lazy" class="w-full h-full object-cover" />
+        </div>
+        <div class="min-w-0 flex-1">
+          <p class="text-sm font-bold ${current ? 'text-[#D49BFF]' : 'text-white'} truncate">${esc(track.title)}</p>
+          <div class="flex items-center gap-1.5 mt-0.5">
+            <span class="text-[10px] px-1.5 py-0.2 rounded bg-white/10 text-white/75 font-medium shrink-0">${track.duration ? formatSeconds(track.duration) : 'YouTube'}</span>
+            <p class="text-xs text-[#8E8CA3] truncate">${esc(track.artist)}</p>
+          </div>
+        </div>
+      </div>
+      <div class="flex items-center gap-1 shrink-0" data-action="noop">
+        <button data-action="toggleLike" data-id="${id}" class="p-2 rounded-full ${liked ? 'text-[#FF2E93]' : 'text-white/40 hover:text-white'} transition active:scale-90" title="Coup de cœur">
+          <svg class="w-5 h-5 ${liked ? 'fill-current heart-pop' : ''}" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">${ICON.heart}</svg>
+        </button>
+        ${playlistId ? `
+          <button data-action="removeFromPlaylist" data-id="${id}" data-playlist="${esc(playlistId)}" class="p-2 rounded-full text-white/45 hover:text-red-400 transition" title="Retirer de la playlist">
+            <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">${ICON.trash}</svg>
+          </button>` : `
+          <button data-action="openAddToPlaylist" data-id="${id}" class="p-2 rounded-full text-white/50 hover:text-white transition active:scale-90" title="Ajouter à une playlist">
+            <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">${ICON.more}</svg>
+          </button>`}
+      </div>
+    </div>`;
+}
+
+const trackList = (ids, context, playlistId) => Store.getTracks(ids)
+  .map((t) => trackRow(t, context, playlistId)).join('');
+
+function renderHome() {
+  const recent = Store.getTracks(Store.state.recentIds);
+  $('recentCountLabel').textContent = plural(recent.length);
+  $('recentCarousel').innerHTML = recent.length ? recent.map((track) => `
+    <div data-action="playTrack" data-id="${esc(track.id)}" data-context="recent" class="w-32 shrink-0 space-y-2 cursor-pointer group">
+      <div class="relative w-32 h-32 rounded-2xl overflow-hidden shadow-lg border border-white/10">
+        <img src="${esc(coverOf(track))}" alt="" loading="lazy" class="w-full h-full object-cover group-hover:scale-105 transition duration-500" />
+        <div class="absolute inset-0 bg-gradient-to-t from-black/70 via-transparent to-transparent"></div>
+        <div class="absolute bottom-2 right-2 w-8 h-8 rounded-full bg-[#A238FF] text-white flex items-center justify-center shadow-md opacity-95 group-hover:scale-110 transition">
+          <svg class="w-3.5 h-3.5 fill-current ml-0.5" viewBox="0 0 24 24">${ICON.play}</svg>
+        </div>
+      </div>
+      <div>
+        <p class="text-xs font-bold text-white truncate">${esc(track.title)}</p>
+        <p class="text-[11px] text-[#8E8CA3] truncate">${esc(track.artist)}</p>
+      </div>
+    </div>`).join('')
+    : '<p class="text-xs text-[#8E8CA3]">Lance un morceau pour voir ton historique ici.</p>';
+
+  $('recommendationsList').innerHTML = view.recommendations.length
+    ? trackList(view.recommendations, 'recommendations')
+    : emptyCard('Pas encore de recommandations', view.recoStatus);
+}
+
+function renderGenres() {
+  $('genreGrid').innerHTML = GENRES.map((g, i) => `
+    <button data-action="selectGenre" data-index="${i}" class="relative overflow-hidden h-24 rounded-2xl p-3.5 bg-gradient-to-br ${g.gradient} border border-white/10 text-left flex flex-col justify-between shadow-lg hover:scale-[1.02] active:scale-[0.98] transition">
+      <span class="text-[10px] font-semibold uppercase tracking-wider text-white/75">${esc(g.tag)}</span>
+      <span class="text-sm font-extrabold text-white leading-tight">${esc(g.label)}</span>
+      <div class="absolute -right-3 -bottom-3 w-14 h-14 rounded-full bg-white/15 blur-md pointer-events-none"></div>
+    </button>`).join('');
+}
+
+// Titres déjà enregistrés qui correspondent au texte saisi.
+function localMatches(text) {
+  const q = text.toLowerCase();
+  return Store.savedTracks()
+    .filter((t) => `${t.title} ${t.artist}`.toLowerCase().includes(q))
+    .map((t) => t.id);
+}
+
+// Titres actuellement affichés dans la recherche.
+function visibleSearchIds() {
+  const text = $('searchInput').value.trim();
+  const wanted = text || view.genre?.query || '';
+  return view.search.query === wanted ? view.search.ids : localMatches(text);
+}
+
+function renderSearch() {
+  const text = $('searchInput').value.trim();
+  const { search, genre } = view;
+  const submitted = search.query === (text || genre?.query || '');
+  const showResults = Boolean(text || genre);
+
+  $('clearSearchBtn').classList.toggle('hidden', !text);
+  $('youtubeSearchBanner').classList.toggle('hidden', !text);
+  $('youtubeSearchText').textContent = YT.parseVideoLink(text)
+    ? 'Ajouter ce lien YouTube'
+    : `Rechercher "${text}" sur YouTube`;
+  $('genreGridContainer').classList.toggle('hidden', showResults);
+  $('searchResultsContainer').classList.toggle('hidden', !showResults);
+  if (!showResults) return;
+
+  $('genreBackBtn').classList.toggle('hidden', !genre || Boolean(text));
+  $('searchResultsHeading').textContent = !text ? genre.label
+    : submitted ? `Résultats pour "${text}"` : 'Dans ta bibliothèque';
+
+  const list = $('searchResultsList');
+  if (submitted && (search.loading || search.error)) {
+    $('searchResultsCount').textContent = '';
+    list.innerHTML = search.loading
+      ? emptyCard('Recherche en cours…', 'Les titres arrivent de YouTube.')
+      : emptyCard('Recherche impossible', search.error);
+    return;
+  }
+  const ids = visibleSearchIds();
+  $('searchResultsCount').textContent = plural(ids.length);
+  list.innerHTML = ids.length ? trackList(ids, 'search')
+    : submitted ? emptyCard('Aucun résultat', 'Essaie avec un autre titre ou artiste.')
+      : emptyCard('Rien dans ta bibliothèque', 'Appuie sur « Rechercher » pour chercher sur YouTube.');
+}
+
+function renderFavorites() {
+  const ids = Store.state.likedIds;
+  $('favoritesCountText').textContent = `${plural(ids.length)} enregistré${ids.length > 1 ? 's' : ''}`;
+  $('favoritesTrackList').innerHTML = ids.length ? trackList(ids, 'favorites')
+    : emptyCard('Aucun coup de cœur', "Appuie sur le cœur d'un morceau pour le retrouver ici.");
+}
+
+function renderPlaylists() {
+  const area = $('playlistsContentArea');
+  const pl = view.openPlaylist && Store.getPlaylist(view.openPlaylist);
+
+  if (pl) {
+    const id = esc(pl.id);
+    area.innerHTML = `
+      <div class="space-y-4">
+        <button data-action="closePlaylist" class="inline-flex items-center gap-1.5 text-xs font-semibold text-[#8E8CA3] hover:text-white">
+          <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">${ICON.back}</svg>
+          <span>Retour aux playlists</span>
+        </button>
+        <div class="flex items-center gap-4 p-4 rounded-3xl bg-[#16161F] border border-white/10">
+          <img src="${esc(pl.trackIds.length ? coverOf(Store.getTrack(pl.trackIds[0])) : PLAYLIST_COVER)}" alt="" class="w-20 h-20 rounded-2xl object-cover shadow-lg shrink-0" />
+          <div class="min-w-0 flex-1 space-y-1.5">
+            <h2 class="text-xl font-extrabold text-white truncate">${esc(pl.name)}</h2>
+            <p class="text-xs text-[#8E8CA3]">${plural(pl.trackIds.length)}</p>
+            <div class="flex items-center gap-2 pt-1">
+              <button data-action="playPlaylist" data-id="${id}" class="px-4 py-1.5 rounded-full bg-gradient-to-r from-[#A238FF] to-[#FF2E93] text-white text-xs font-bold shadow-md">Écouter</button>
+              <button data-action="deletePlaylist" data-id="${id}" class="px-3 py-1.5 rounded-full bg-white/10 hover:bg-red-500/20 text-xs font-semibold text-red-300">Supprimer</button>
+            </div>
+          </div>
+        </div>
+        <div class="space-y-2">
+          ${pl.trackIds.length ? trackList(pl.trackIds, `playlist:${pl.id}`, pl.id)
+            : `<p class="text-center py-8 text-xs text-[#8E8CA3]">Playlist vide. Appuie sur ⋮ à côté d'un titre pour l'ajouter.</p>`}
+        </div>
+      </div>`;
+    return;
+  }
+
+  view.openPlaylist = null;
+  const { playlists } = Store.state;
+  area.innerHTML = playlists.length ? `
+    <div class="grid grid-cols-2 gap-3">
+      ${playlists.map((p) => `
+        <div data-action="openPlaylist" data-id="${esc(p.id)}" class="group min-w-0 rounded-2xl bg-[#16161F] hover:bg-[#1F1F2C] border border-white/[0.06] p-2.5 space-y-2.5 cursor-pointer transition">
+          <div class="relative aspect-square w-full rounded-xl overflow-hidden shadow-md">
+            <img src="${esc(p.trackIds.length ? coverOf(Store.getTrack(p.trackIds[0])) : PLAYLIST_COVER)}" alt="" class="w-full h-full object-cover group-hover:scale-105 transition duration-500" />
+            <button data-action="playPlaylist" data-id="${esc(p.id)}" title="Écouter" class="absolute bottom-2 right-2 w-9 h-9 rounded-full bg-gradient-to-r from-[#A238FF] to-[#FF2E93] text-white flex items-center justify-center shadow-lg opacity-95 hover:scale-110 transition">
+              <svg class="w-4 h-4 fill-current ml-0.5" viewBox="0 0 24 24">${ICON.play}</svg>
+            </button>
+          </div>
+          <div class="px-0.5">
+            <p class="text-xs font-bold text-white truncate">${esc(p.name)}</p>
+            <p class="text-[11px] text-[#8E8CA3]">${plural(p.trackIds.length)}</p>
+          </div>
+        </div>`).join('')}
+    </div>` : emptyCard('Aucune playlist', 'Appuie sur « Créer une playlist » pour commencer.');
+}
+
+function renderAddModal() {
+  const track = Store.getTrack(view.pendingTrack);
+  $('addModalTrackSubtitle').textContent = `${track.title} — ${track.artist}`;
+  $('addModalPlaylistsList').innerHTML = Store.state.playlists.map((pl) => {
+    const added = pl.trackIds.includes(view.pendingTrack);
+    return `
+      <button data-action="togglePlaylistTrack" data-id="${esc(pl.id)}" class="w-full flex items-center justify-between gap-3 p-3 rounded-2xl bg-[#0B0B0F] hover:bg-white/[0.06] border border-white/10 text-left transition">
+        <div class="min-w-0">
+          <p class="text-xs font-bold text-white truncate">${esc(pl.name)}</p>
+          <p class="text-[11px] text-[#8E8CA3]">${plural(pl.trackIds.length)}</p>
+        </div>
+        <span class="shrink-0 px-2.5 py-1 rounded-full text-[11px] font-bold ${added ? 'bg-emerald-500/20 text-emerald-300' : 'bg-white/10 text-white/75'}">${added ? 'Ajouté ✓' : '+ Ajouter'}</span>
+      </button>`;
+  }).join('');
+}
+
+// ---------------------------------------------------------------- Lecteur
+function renderPlayer() {
+  const id = Player.currentId;
+  const track = id ? Store.getTrack(id)
+    : { title: 'Choisis un titre', artist: 'Il s’ouvrira sur YouTube', cover: '', duration: 0 };
+  const total = Player.queue.length;
+  const position = total ? Player.index + 1 : 0;
+
+  for (const prefix of ['mini', 'full']) {
+    $(`${prefix}CoverImg`).src = coverOf(track);
+    $(`${prefix}TitleText`).textContent = track.title;
+    $(`${prefix}ArtistText`).textContent = track.artist;
+    const liked = Boolean(id && Store.isLiked(id));
+    const btn = $(`${prefix}HeartBtn`);
+    btn.classList.toggle('text-[#FF2E93]', liked);
+    btn.classList.toggle('text-white/70', !liked);
+    btn.querySelector('svg').classList.toggle('fill-current', liked);
+  }
+
+  // La barre indique la place du titre dans la file d'écoute.
+  $('miniProgressFill').style.width = total ? `${(position / total) * 100}%` : '0%';
+  const scrubber = $('fullScrubber');
+  scrubber.min = total ? 1 : 0;
+  scrubber.max = total;
+  scrubber.value = position;
+  scrubber.disabled = total < 2;
+  $('queuePositionLabel').textContent = total ? `Titre ${position} sur ${total}` : 'File vide';
+  $('durationLabel').textContent = track.duration ? formatSeconds(track.duration) : '';
+
+  $('shuffleToggleBtn').classList.toggle('text-[#A238FF]', Player.shuffle);
+  $('shuffleToggleBtn').classList.toggle('text-white/60', !Player.shuffle);
+
+  const glow = id ? glowOf(id) : '#A238FF';
+  $('topAmbientGlow').style.background = `radial-gradient(circle, ${glow} 0%, #FF2E93 65%, transparent 100%)`;
+  $('fullPlayerGlow').style.background = `radial-gradient(circle at 50% 28%, ${glow}, #0B0B0F 76%)`;
+}
+
+function renderAll() {
+  renderHome();
+  renderSearch();
+  renderFavorites();
+  renderPlaylists();
+  renderPlayer();
+}
+
+function listen() {
+  if (!Player.currentId) {
+    showToast('Choisis d’abord un titre');
+    return;
+  }
+  const opened = Player.open();
+  Store.recordRecent(Player.currentId);
+  renderAll();
+  showToast(Player.queue.length > MAX_QUEUE
+    ? `Les ${opened} premiers titres s'ouvrent sur YouTube`
+    : `${plural(opened)} ouvert${opened > 1 ? 's' : ''} sur YouTube`);
+}
+
+function listenTo(ids, startId, emptyMessage) {
+  if (!ids.length) {
+    showToast(emptyMessage);
+    return;
+  }
+  Player.setQueue(ids, startId);
+  listen();
+}
+
+function idsFor(context, id) {
+  if (context === 'favorites') return Store.state.likedIds;
+  if (context === 'recent') return Store.state.recentIds;
+  if (context === 'recommendations') return view.recommendations;
+  if (context === 'search') return visibleSearchIds();
+  if (context.startsWith('playlist:')) {
+    return Store.getPlaylist(context.slice('playlist:'.length))?.trackIds || [id];
+  }
+  return [id];
+}
+
+// ---------------------------------------------------------------- YouTube
+async function runSearch(query, load) {
+  const token = ++view.search.token;
+  view.search = { query, ids: [], loading: true, error: '', token };
+  renderSearch();
+  try {
+    const tracks = await load();
+    if (view.search.token !== token) return;
+    Store.remember(tracks);
+    view.search.ids = tracks.map((t) => t.id);
+  } catch (err) {
+    if (view.search.token !== token) return;
+    view.search.error = err.message;
+  }
+  view.search.loading = false;
+  renderSearch();
+}
+
+function submitSearch() {
+  const text = $('searchInput').value.trim();
+  if (!text) return;
+  const linkId = YT.parseVideoLink(text);
+  if (linkId) {
+    runSearch(text, async () => [await YT.trackFromLink(linkId)]);
+  } else if (!YT.getKey()) {
+    openEngine();
+    showToast('Ajoute ta clé YouTube, ou colle un lien YouTube');
+  } else {
+    runSearch(text, () => YT.searchMusic(text));
+  }
+}
+
+// Prépare les découvertes de Mon Flow et en montre quelques-unes sur l'accueil.
+async function loadRecommendations() {
+  const { owner } = Store;
+  if (!YT.getKey()) {
+    view.recommendations = [];
+    view.recoStatus = 'Ajoute ta clé YouTube avec le bouton en haut pour en recevoir.';
+    renderHome();
+    return;
+  }
+  view.recoStatus = 'Chargement…';
+  showRecommendations();
+  try {
+    await Discover.prepare();
+    view.recoStatus = 'Ajoute des coups de cœur pour en recevoir d’autres.';
+  } catch (err) {
+    view.recoStatus = err.message;
+  }
+  if (Store.owner === owner) showRecommendations();
+}
+
+function showRecommendations() {
+  const tracks = Discover.preview(RECO_COUNT);
+  Store.remember(tracks);
+  view.recommendations = tracks.map((t) => t.id);
+  renderHome();
+}
+
+// Avec une clé : API YouTube. Sans clé, ou si elle échoue : liens publics.
+let refreshing = false;
+async function refreshSavedTracks() {
+  if (refreshing || !Store.staleIds().length) return;
+  refreshing = true;
+  try {
+    if (YT.getKey()) {
+      await YT.fetchTracks(Store.staleIds()).then((t) => Store.remember(t), () => {});
+    }
+    const missing = Store.staleIds();
+    for (let i = 0; i < missing.length; i += 5) {
+      const results = await Promise.allSettled(missing.slice(i, i + 5).map(YT.trackFromLink));
+      Store.remember(results.filter((r) => r.status === 'fulfilled').map((r) => r.value));
+    }
+    Store.save();
+    renderAll();
+  } finally {
+    refreshing = false;
+  }
+}
+
+// ---------------------------------------------------------------- Compte
+const CLOUD_LABELS = {
+  off: 'Sur cet appareil',
+  signedOut: 'Non connectée',
+  syncing: 'Synchronisation…',
+  synced: 'Synchronisé • Cloud',
+  error: 'En attente de synchronisation'
+};
+
+function renderAccount() {
+  const { status, user } = Cloud;
+  const ok = status === 'synced' || status === 'syncing';
+  $('cloudStatus').textContent = CLOUD_LABELS[status];
+  $('favoritesSyncLabel').textContent = ok ? CLOUD_LABELS[status] : 'Sur cet appareil';
+  $('cloudStatus').classList.toggle('text-emerald-400', ok);
+  $('cloudStatus').classList.toggle('text-amber-400', !ok);
+  for (const id of ['cloudDot', 'profileDot']) {
+    $(id).classList.toggle('bg-emerald-400', ok);
+    $(id).classList.toggle('bg-amber-400', !ok);
+  }
+  $('accountEmail').textContent = user?.email || 'Non connectée';
+  $('accountText').textContent = status === 'off'
+    ? 'Les comptes ne sont pas encore configurés. Ta bibliothèque reste sur cet appareil.'
+    : user ? 'Tes coups de cœur, playlists et écoutes récentes te suivent sur tous tes appareils.'
+      : 'Connecte-toi pour retrouver tes playlists sur tous tes appareils.';
+  $('loginForm').classList.toggle('hidden', status === 'off' || Boolean(user));
+  $('accountActions').classList.toggle('hidden', !user);
+  if (!user) $('passwordForm').classList.add('hidden');
+  renderStats();
+}
+
+function renderStats() {
+  $('statFavCount').textContent = Store.state.likedIds.length;
+  $('statPlaylistCount').textContent = Store.state.playlists.length;
+  $('statRecentCount').textContent = Store.state.recentIds.length;
+}
+
+async function submitLogin() {
+  const button = $('loginBtn');
+  button.disabled = true;
+  button.textContent = 'Connexion…';
+  try {
+    await Cloud.signIn($('loginEmail').value.trim(), $('loginPassword').value);
+    showToast('Tu es connectée');
+  } catch (err) {
+    showToast(err.message);
+  }
+  $('loginPassword').value = '';
+  button.disabled = false;
+  button.textContent = 'Se connecter';
+}
+
+async function submitPassword() {
+  try {
+    await Cloud.changePassword($('newPassword').value);
+    $('passwordForm').classList.add('hidden');
+    showToast('Mot de passe modifié');
+  } catch (err) {
+    showToast(err.message);
+  }
+  $('newPassword').value = '';
+}
+
+// Compte différent : on ne garde rien de l'autre bibliothèque à l'écran.
+function onOwnerChanged() {
+  view.openPlaylist = null;
+  view.pendingTrack = null;
+  toggleModal('addToPlaylistModal', false);
+  toggleModal('createPlaylistModal', false);
+  Player.setQueue(Store.state.recentIds);
+  onLibraryUpdated();
+}
+
+function onLibraryUpdated() {
+  if (!Player.queue.length) Player.setQueue(Store.state.recentIds);
+  renderAll();
+  renderStats();
+  refreshSavedTracks().finally(loadRecommendations);
+}
+
+function openEngine() {
+  const connected = Boolean(YT.getKey());
+  $('youtubeKeyInput').value = '';
+  $('youtubeKeyInput').placeholder = connected ? 'Clé enregistrée ✓' : 'Colle ta clé ici';
+  $('removeKeyBtn').classList.toggle('hidden', !connected);
+  $('searchCountText').textContent = `${plural(YT.searchesToday(), 'recherche')} aujourd'hui sur cet appareil`;
+  toggleModal('audioEngineModal', true);
+}
+
+function renderConnection() {
+  const connected = Boolean(YT.getKey());
+  $('connectionLabel').textContent = connected ? 'YouTube connecté' : 'Connecter YouTube';
+  for (const id of ['connectionDot', 'engineDot']) {
+    $(id).classList.toggle('bg-emerald-400', connected);
+    $(id).classList.toggle('bg-amber-400', !connected);
+  }
+}
+
+// ---------------------------------------------------------------- Sauvegarde
+function exportBackup() {
+  const payload = { app: 'MyMusic', exportedAt: new Date().toISOString(), data: Store.exportData() };
+  const url = URL.createObjectURL(new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' }));
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = `mymusic-backup-${new Date().toISOString().slice(0, 10)}.json`;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  showToast('Sauvegarde créée');
+}
+
+async function importBackup(input) {
+  const file = input.files[0];
+  input.value = '';
+  if (!file) return;
+  if (!confirm(Cloud.user
+    ? 'Remplacer ta bibliothèque par cette sauvegarde, sur tous tes appareils ?'
+    : 'Remplacer la bibliothèque de cet appareil par cette sauvegarde ?')) return;
+  try {
+    Store.importData(JSON.parse(await file.text()).data);
+  } catch {
+    showToast('Fichier de sauvegarde non valide');
+    return;
+  }
+  renderAll();
+  actions.openProfile();
+  showToast('Bibliothèque restaurée');
+  refreshSavedTracks();
+}
+
+// ---------------------------------------------------------------- Actions
+const actions = {
+  noop() {},
+
+  switchTab({ tab }) {
+    for (const name of ['home', 'search', 'favorites', 'playlists']) {
+      $(`view-${name}`).classList.toggle('hidden', name !== tab);
+    }
+    document.querySelectorAll('.nav-item').forEach((btn) => {
+      btn.classList.toggle('text-[#A238FF]', btn.dataset.tab === tab);
+      btn.classList.toggle('text-[#8E8CA3]', btn.dataset.tab !== tab);
+    });
+    if (tab === 'playlists') view.openPlaylist = null;
+    renderAll();
+    window.scrollTo({ top: 0 });
+  },
+
+  playTrack({ id, context }) { listenTo(idsFor(context, id), id); },
+  playRecommendations() {
+    listenTo(view.recommendations, undefined, 'Pas encore de recommandations');
+  },
+  playFavorites() {
+    listenTo(shuffled(Store.state.likedIds), undefined, 'Ajoute d’abord des coups de cœur');
+  },
+  playPlaylist({ id }) {
+    listenTo(Store.getPlaylist(id)?.trackIds || [], undefined, 'Cette playlist est vide');
+  },
+  // YouTube doit s'ouvrir juste après un appui : s'il faut préparer les
+  // découvertes, un deuxième appui lance le Flow.
+  async startFlow() {
+    if (!YT.getKey()) {
+      openEngine();
+      showToast('Ajoute ta clé YouTube pour lancer ton Flow');
+      return;
+    }
+    if (view.flowBusy) return;
+    if (!Discover.ready() && !view.flowTried) {
+      view.flowBusy = true;
+      $('flowLabel').textContent = 'Préparation…';
+      await loadRecommendations();
+      view.flowBusy = false;
+      view.flowTried = true;
+      $('flowLabel').textContent = 'Lancer le Flow';
+      showToast(view.recommendations.length
+        ? 'Ton Flow est prêt : appuie encore pour le lancer' : view.recoStatus);
+      if (!view.recommendations.length) view.flowTried = false;
+      return;
+    }
+    view.flowTried = false;
+    listenTo(Discover.take(), undefined, 'Pas assez de découvertes. Réessaie plus tard');
+    loadRecommendations();
+  },
+  listen,
+
+  nextTrack() { Player.select(Player.index + 1); renderAll(); },
+  prevTrack() { Player.select(Player.index - 1); renderAll(); },
+  toggleShuffle() {
+    Player.shuffle = !Player.shuffle;
+    renderPlayer();
+    showToast(Player.shuffle ? 'Lecture aléatoire activée' : 'Lecture aléatoire désactivée');
+  },
+
+  toggleRepeat() { showToast('La répétition se règle sur YouTube'); },
+
+  toggleLike({ id }) {
+    showToast(Store.toggleLike(id) ? 'Ajouté aux Coups de cœur' : 'Retiré des Coups de cœur');
+    renderAll();
+  },
+  toggleLikeCurrent() {
+    if (Player.currentId) actions.toggleLike({ id: Player.currentId });
+  },
+
+  submitSearch,
+  clearSearch() {
+    $('searchInput').value = '';
+    renderSearch();
+  },
+  selectGenre({ index }) {
+    if (!YT.getKey()) {
+      openEngine();
+      showToast('Ajoute ta clé YouTube pour voir les genres');
+      return;
+    }
+    view.genre = GENRES[index];
+    runSearch(view.genre.query, () => YT.searchMusic(view.genre.query));
+  },
+  resetGenre() {
+    view.genre = null;
+    renderSearch();
+  },
+
+  openPlaylist({ id }) { view.openPlaylist = id; renderPlaylists(); },
+  closePlaylist() { view.openPlaylist = null; renderPlaylists(); },
+  deletePlaylist({ id }) {
+    if (!confirm('Supprimer cette playlist ?')) return;
+    Store.deletePlaylist(id);
+    renderAll();
+    showToast('Playlist supprimée');
+  },
+  removeFromPlaylist({ id, playlist }) {
+    Store.toggleTrackInPlaylist(playlist, id);
+    renderAll();
+    showToast('Titre retiré de la playlist');
+  },
+  openCreatePlaylist() {
+    view.pendingTrack = null;
+    actions.showCreatePlaylist();
+  },
+  createPlaylistForTrack() {
+    toggleModal('addToPlaylistModal', false);
+    actions.showCreatePlaylist();
+  },
+  showCreatePlaylist() {
+    $('playlistNameInput').value = '';
+    toggleModal('createPlaylistModal', true);
+    $('playlistNameInput').focus();
+  },
+  confirmCreatePlaylist() {
+    const name = $('playlistNameInput').value.trim();
+    if (!name) {
+      showToast('Saisis un nom de playlist');
+      return;
+    }
+    Store.createPlaylist(name, view.pendingTrack);
+    view.pendingTrack = null;
+    toggleModal('createPlaylistModal', false);
+    renderAll();
+    showToast(`Playlist "${name}" créée`);
+  },
+  openAddToPlaylist({ id }) {
+    view.pendingTrack = id;
+    renderAddModal();
+    toggleModal('addToPlaylistModal', true);
+  },
+  openAddCurrent() {
+    if (Player.currentId) actions.openAddToPlaylist({ id: Player.currentId });
+    else showToast('Choisis d’abord un titre');
+  },
+  togglePlaylistTrack({ id }) {
+    const added = Store.toggleTrackInPlaylist(id, view.pendingTrack);
+    renderAddModal();
+    renderAll();
+    showToast(added ? 'Ajouté à la playlist' : 'Retiré de la playlist');
+  },
+
+  openFullPlayer() { toggleModal('fullPlayerModal', true); },
+  openProfile() {
+    renderAccount();
+    toggleModal('profileCloudModal', true);
+  },
+  togglePasswordForm() { $('passwordForm').classList.toggle('hidden'); },
+  async logout() {
+    $('logoutBtn').disabled = true;
+    try {
+      showToast(await Cloud.signOut() ? 'Tu es déconnectée'
+        : 'Déconnectée. Le reste sera envoyé quand tu te reconnecteras ici');
+    } catch (err) {
+      showToast(err.message);
+    }
+    $('logoutBtn').disabled = false;
+  },
+  openEngine,
+  closeModal({ modal }) { toggleModal(modal, false); },
+  saveKey() {
+    const key = $('youtubeKeyInput').value.trim();
+    if (!key) {
+      showToast('Colle d’abord ta clé YouTube');
+      return;
+    }
+    YT.setKey(key);
+    toggleModal('audioEngineModal', false);
+    renderConnection();
+    showToast('Clé enregistrée sur cet appareil');
+    loadRecommendations();
+    refreshSavedTracks();
+  },
+  removeKey() {
+    YT.setKey('');
+    toggleModal('audioEngineModal', false);
+    renderConnection();
+    loadRecommendations();
+    showToast('Clé supprimée de cet appareil');
+  },
+  exportBackup
+};
+
+// ---------------------------------------------------------------- Démarrage
+document.addEventListener('click', (event) => {
+  const target = event.target.closest('[data-action]');
+  if (target) actions[target.dataset.action]?.(target.dataset);
+});
+
+// Une pochette qui ne charge pas est remplacée par l'icône de l'app.
+document.addEventListener('error', (event) => {
+  const img = event.target;
+  if (img.tagName === 'IMG' && !img.src.endsWith(FALLBACK_COVER)) img.src = FALLBACK_COVER;
+}, true);
+
+let typingTimer;
+$('searchInput').addEventListener('input', () => {
+  clearTimeout(typingTimer);
+  typingTimer = setTimeout(renderSearch, 400);
+});
+$('searchInput').addEventListener('keydown', (event) => {
+  if (event.key !== 'Enter') return;
+  clearTimeout(typingTimer);
+  event.target.blur();
+  submitSearch();
+});
+$('playlistNameInput').addEventListener('keydown', (event) => {
+  if (event.key === 'Enter') actions.confirmCreatePlaylist();
+});
+$('fullScrubber').addEventListener('change', (event) => {
+  Player.select(Number(event.target.value) - 1);
+  renderAll();
+});
+$('backupInput').addEventListener('change', (event) => importBackup(event.target));
+$('loginForm').addEventListener('submit', (event) => {
+  event.preventDefault();
+  submitLogin();
+});
+$('passwordForm').addEventListener('submit', (event) => {
+  event.preventDefault();
+  submitPassword();
+});
+window.addEventListener('mm-cloud', renderAccount);
+window.addEventListener('mm-owner-changed', onOwnerChanged);
+window.addEventListener('mm-library-updated', onLibraryUpdated);
+window.addEventListener('mm-storage-error', () => showToast('Stockage plein : modification non enregistrée'));
+
+const hour = new Date().getHours();
+$('greetingTitle').textContent = hour >= 18 || hour < 5 ? 'Bonsoir' : 'Bonjour';
+Player.setQueue(Store.state.recentIds);
+renderGenres();
+renderConnection();
+renderAll();
+renderAccount();
+refreshSavedTracks().finally(loadRecommendations);
+Cloud.start();
+
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('sw.js').catch(() => {});
+}

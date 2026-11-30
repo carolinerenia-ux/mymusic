@@ -1,0 +1,48 @@
+# ROADMAP.md - Feuille de route MyMusic
+
+## Vision du projet
+- **Objectif :** une application musicale gratuite et privée pour deux personnes, avec une belle interface, leurs playlists et des découvertes.
+- **Fonctionnement :** MyMusic gère la recherche et la bibliothèque. L'écoute se fait sur YouTube, dans le navigateur choisi (Brave, par exemple). C'est le navigateur qui peut continuer la lecture écran verrouillé, pas MyMusic.
+- **Architecture :** site léger sur **GitHub Pages**, recherche avec l'**API YouTube**, comptes et synchronisation avec **Supabase**.
+
+## Phase 1 : Interface (terminée)
+- Design d'origine dans `mymusic.html`, à ne pas modifier. `index.html` garde ses couleurs, ses écrans et ses composants.
+
+## Phase 2 : Recherche et bibliothèque (code terminé)
+- [x] Code séparé en modules dans `js/`.
+- [x] Recherche et 36 genres musicaux (`js/genres.js`) avec l'API YouTube, résultats gardés 24 h.
+- [x] Ajout d'un titre avec son lien YouTube, sans clé.
+- [x] Favoris, playlists, historique et sauvegarde.
+- [x] Ouverture d'un titre ou d'une file (50 titres maximum) sur YouTube.
+- [ ] Tester la recherche avec une vraie clé YouTube.
+
+## Phase 3 : Mon Flow (code terminé)
+- [x] 20 titres : 30 % de coups de cœur et 70 % de découvertes. Avec moins de 6 coups de cœur, davantage de découvertes.
+- [x] Artistes similaires avec Wikidata et ListenBrainz, gratuits et sans compte.
+- [x] Titres de la bibliothèque et découvertes déjà proposées sur l'appareil écartés.
+- [x] Réserve de découvertes pour économiser les recherches YouTube.
+- [x] Sans coup de cœur : tendances musicales.
+- [ ] Vérifier la qualité des découvertes avec une vraie clé YouTube.
+
+## Phase 4 : Comptes et synchronisation (code terminé)
+- [x] Connexion avec e-mail et mot de passe dans la fenêtre Profil.
+- [x] Une bibliothèque privée par compte, avec fusion des changements entre appareils.
+- [x] Modifications hors connexion gardées sur l'appareil, puis envoyées.
+- [x] Tests avec un faux serveur local.
+- [ ] Créer le projet Supabase et exécuter `supabase/schema.sql`.
+- [ ] Créer les deux comptes, puis fermer les inscriptions.
+- [ ] Remplir `js/config.js` avec l'adresse du projet et la clé « publishable ».
+- [ ] Vérifier sur le vrai projet que chaque compte ne voit que sa bibliothèque.
+
+## Phase 5 : Mise en ligne et téléphones (à faire)
+- [x] Icône qui s'ouvre comme un raccourci vers le navigateur.
+- [ ] Publier sur GitHub Pages (dépôt public avec l'offre gratuite).
+- [ ] Créer la clé YouTube, limitée à l'adresse du site et à YouTube Data API v3.
+- [ ] Ajouter la clé YouTube et se connecter sur chaque appareil.
+- [ ] Tester sur iPhone et Android : raccourci vers Brave, ouverture de YouTube, enchaînement des titres et écran verrouillé.
+
+## À savoir
+- Le quota par défaut est de 100 recherches YouTube par jour pour les deux comptes. Ouvrir un Flow déjà prêt n'utilise pas de recherche ; remplir la réserve en utilise jusqu'à 4.
+- Un projet Supabase gratuit est mis en pause après une semaine sans activité. La bibliothèque reste alors utilisable sur les appareils où elle est déjà enregistrée, et se synchronise de nouveau quand le projet est relancé.
+- L'ouverture d'une file sur YouTube utilise une fonction non documentée, qui peut changer.
+- Ne jamais publier la clé secrète Supabase, la clé YouTube, un mot de passe ou une sauvegarde.
