@@ -132,6 +132,22 @@
     input[type="range"].scrubber::-webkit-slider-thumb:hover {
       transform: scale(1.25);
     }
+
+    /* --- MOTEUR AUDIO INVISIBLE (Anti-Vidéo / Style Deezer pur) --- */
+    #videoHost {
+      position: absolute !important;
+      width: 1px !important;
+      height: 1px !important;
+      opacity: 0 !important;
+      pointer-events: none !important;
+      overflow: hidden !important;
+      z-index: -9999 !important;
+      top: 0 !important;
+      left: 0 !important;
+    }
+    #videoBar {
+      display: none !important;
+    }
   </style>
   <link rel="stylesheet" href="css/responsive.css" />
   <link rel="stylesheet" href="css/player.css" />
@@ -356,7 +372,7 @@
 
     </main>
 
-    <!-- ==================== MINI-PLAYER ==================== -->
+    <!-- ==================== FLOATING GLASS MINI-PLAYER ==================== -->
     <div id="miniPlayer" data-action="openFullPlayer" class="fixed bottom-[70px] left-1/2 -translate-x-1/2 w-[calc(100%-24px)] max-w-[456px] z-30 glass-panel rounded-2xl p-2.5 shadow-[0_14px_35px_rgba(0,0,0,0.85)] cursor-pointer transition-all hover:border-purple-500/40">
       <div class="absolute top-0 left-3 right-3 h-[2.5px] bg-white/10 rounded-full overflow-hidden">
         <div id="miniProgressFill" class="h-full bg-gradient-to-r from-[#A238FF] to-[#FF2E93] w-0 transition-all duration-200"></div>
@@ -389,7 +405,7 @@
       </div>
     </div>
 
-    <!-- ==================== BOTTOM NAVIGATION ==================== -->
+    <!-- ==================== BOTTOM NAVIGATION BAR ==================== -->
     <nav class="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-[480px] z-30 glass-nav px-2 py-2 flex items-center justify-around">
       <button data-action="switchTab" data-tab="home" class="nav-item flex flex-col items-center gap-1 py-1 px-3 rounded-xl text-[#A238FF] transition">
         <svg class="w-6 h-6" fill="currentColor" viewBox="0 0 24 24"><path d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"/></svg>
@@ -409,13 +425,150 @@
       </button>
     </nav>
 
-    <!-- VIDÉO HOST (À masquer en CSS) -->
+    <!-- ==================== FULL-SCREEN NOW PLAYING MODAL ==================== -->
+    <div id="fullPlayerModal" class="fixed inset-0 z-50 hidden flex-col justify-between bg-[#0B0B0F] max-w-[480px] mx-auto overflow-y-auto">
+      <div id="fullPlayerGlow" class="pointer-events-none absolute inset-0 opacity-45 blur-[95px] transition-all duration-700" style="background: radial-gradient(circle at 50% 30%, #A238FF, #0B0B0F 75%);"></div>
+      <div class="relative z-10 flex items-center justify-between px-5 pt-5 pb-2">
+        <button data-action="closeModal" data-modal="fullPlayerModal" class="p-2.5 rounded-full bg-white/[0.08] hover:bg-white/[0.15] text-white active:scale-90 transition" title="Réduire">
+          <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" /></svg>
+        </button>
+        <div class="text-center">
+          <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-black/45 border border-white/10 text-[10px] font-bold uppercase tracking-wider text-emerald-300">
+            <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
+            Lecture Audio Pur
+          </span>
+        </div>
+        <button data-action="openAddCurrent" class="p-2.5 rounded-full bg-white/[0.08] hover:bg-white/[0.15] text-white active:scale-90 transition" title="Ajouter à une playlist">
+          <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" /></svg>
+        </button>
+      </div>
+      <div class="relative z-10 px-7 my-auto flex flex-col items-center">
+        <div class="relative w-full aspect-square max-w-[320px] rounded-3xl overflow-hidden shadow-[0_25px_65px_rgba(0,0,0,0.88)] border border-white/15">
+          <img id="fullCoverImg" src="" alt="Pochette HD" class="w-full h-full object-cover" />
+        </div>
+      </div>
+      <div class="relative z-10 px-6 pb-8 pt-4 space-y-5">
+        <div class="flex items-center justify-between gap-4">
+          <div class="min-w-0 flex-1">
+            <h2 id="fullTitleText" class="text-2xl font-extrabold text-white truncate">Titre du morceau</h2>
+            <p id="fullArtistText" class="text-sm text-white/70 truncate mt-0.5">Artiste</p>
+          </div>
+          <button id="fullHeartBtn" data-action="toggleLikeCurrent" class="p-3 rounded-full bg-white/[0.08] hover:bg-white/[0.15] text-white active:scale-90 transition">
+            <svg class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z" /></svg>
+          </button>
+        </div>
+        <div class="space-y-1.5">
+          <input id="fullScrubber" type="range" min="0" max="100" value="0" class="scrubber" />
+          <div class="flex justify-between text-[11px] font-medium text-white/60">
+            <span id="timeElapsedLabel">0:00</span>
+            <span id="timeRemainingLabel">-0:00</span>
+          </div>
+        </div>
+        <div class="flex items-center justify-between pt-1">
+          <button id="shuffleToggleBtn" data-action="toggleShuffle" class="p-2.5 rounded-full text-white/60 hover:text-white transition" title="Aléatoire">
+            <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M16 3h5v5M4 20L21 3M21 16v5h-5M15 15l6 6M4 4l5 5" /></svg>
+          </button>
+          <button data-action="prevTrack" class="p-3 rounded-full text-white hover:bg-white/10 active:scale-90 transition" title="Précédent">
+            <svg class="w-8 h-8 fill-current" viewBox="0 0 24 24"><path d="M6 6h2v12H6zm3.5 6l8.5 6V6z"/></svg>
+          </button>
+          <button data-action="togglePlay" class="w-16 h-16 rounded-full bg-gradient-to-tr from-[#A238FF] to-[#FF2E93] text-white flex items-center justify-center shadow-[0_0_32px_rgba(162,56,255,0.65)] active:scale-95 transition">
+            <svg id="fullPlayPauseIcon" class="w-8 h-8 fill-current ml-0.5" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+          </button>
+          <button data-action="nextTrack" class="p-3 rounded-full text-white hover:bg-white/10 active:scale-90 transition" title="Suivant">
+            <svg class="w-8 h-8 fill-current" viewBox="0 0 24 24"><path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z"/></svg>
+          </button>
+          <button id="repeatToggleBtn" data-action="toggleRepeat" class="p-2.5 rounded-full text-white/60 hover:text-white transition" title="Répéter">
+            <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" /></svg>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ==================== MODAL: PROFIL & CLOUD ==================== -->
+    <div id="profileCloudModal" class="app-modal fixed inset-0 z-50 hidden items-center justify-center bg-black/80 backdrop-blur-md p-4">
+      <div class="w-full max-w-sm rounded-3xl bg-[#16161F] border border-white/10 p-5 space-y-5 shadow-2xl">
+        <div class="flex items-center justify-between">
+          <div class="flex items-center gap-2.5">
+            <div class="w-10 h-10 rounded-2xl bg-gradient-to-tr from-[#A238FF] to-[#FF2E93] flex items-center justify-center text-white font-extrabold text-sm">MM</div>
+            <div>
+              <h3 class="text-base font-extrabold text-white">Profil & Cloud</h3>
+              <div class="flex items-center gap-1.5 mt-0.5">
+                <span id="cloudDot" class="w-2 h-2 rounded-full bg-emerald-400"></span>
+                <span id="cloudStatus" class="text-[11px] font-semibold text-emerald-400">Sur cet appareil</span>
+              </div>
+            </div>
+          </div>
+          <button data-action="closeModal" data-modal="profileCloudModal" class="p-1.5 rounded-full bg-white/10 text-white/70 hover:text-white">✕</button>
+        </div>
+        <div class="grid grid-cols-3 gap-2 text-center">
+          <div class="p-3 rounded-2xl bg-[#0B0B0F] border border-white/[0.06]">
+            <p id="statFavCount" class="text-lg font-extrabold text-[#FF2E93]">0</p>
+            <p class="text-[10px] text-[#8E8CA3] mt-0.5">Coups de cœur</p>
+          </div>
+          <div class="p-3 rounded-2xl bg-[#0B0B0F] border border-white/[0.06]">
+            <p id="statPlaylistCount" class="text-lg font-extrabold text-[#A238FF]">0</p>
+            <p class="text-[10px] text-[#8E8CA3] mt-0.5">Playlists</p>
+          </div>
+          <div class="p-3 rounded-2xl bg-[#0B0B0F] border border-white/[0.06]">
+            <p id="statRecentCount" class="text-lg font-extrabold text-cyan-400">0</p>
+            <p class="text-[10px] text-[#8E8CA3] mt-0.5">Récents</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ==================== MODAL: MOTEUR YOUTUBE ==================== -->
+    <div id="audioEngineModal" class="app-modal fixed inset-0 z-50 hidden items-center justify-center bg-black/80 backdrop-blur-md p-4">
+      <div class="w-full max-w-sm rounded-3xl bg-[#16161F] border border-white/10 p-5 space-y-4 shadow-2xl">
+        <div class="flex items-center justify-between">
+          <h3 class="text-base font-extrabold text-white">Connexion YouTube</h3>
+          <button data-action="closeModal" data-modal="audioEngineModal" class="p-1.5 rounded-full bg-white/10 text-white/70 hover:text-white">✕</button>
+        </div>
+        <p class="text-xs text-white/80 leading-relaxed bg-[#0B0B0F] p-3.5 rounded-2xl border border-white/[0.06]">
+          La lecture s'effectue via le lecteur officiel YouTube intégré dans MyMusic, rendu totalement invisible pour ne diffuser que le son.
+        </p>
+      </div>
+    </div>
+
+    <!-- ==================== MODAL: CRÉER PLAYLIST ==================== -->
+    <div id="createPlaylistModal" class="app-modal fixed inset-0 z-50 hidden items-center justify-center bg-black/80 backdrop-blur-md p-4">
+      <div class="w-full max-w-sm rounded-3xl bg-[#16161F] border border-white/10 p-5 space-y-4 shadow-2xl">
+        <h3 class="text-base font-extrabold text-white">Créer une playlist</h3>
+        <input id="playlistNameInput" type="text" placeholder="Nom de la playlist..." class="w-full px-4 py-3 rounded-2xl bg-[#0B0B0F] border border-white/15 text-sm text-white outline-none" />
+        <div class="flex gap-2.5 pt-1">
+          <button data-action="closeModal" data-modal="createPlaylistModal" class="flex-1 py-2.5 rounded-xl bg-white/10 text-xs font-semibold text-white">Annuler</button>
+          <button data-action="confirmCreatePlaylist" class="flex-1 py-2.5 rounded-xl bg-gradient-to-r from-[#A238FF] to-[#FF2E93] text-xs font-bold text-white">Créer</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ==================== MODAL: AJOUTER À UNE PLAYLIST ==================== -->
+    <div id="addToPlaylistModal" class="app-modal fixed inset-0 z-50 hidden items-end sm:items-center justify-center bg-black/80 backdrop-blur-md p-4">
+      <div class="w-full max-w-sm rounded-3xl bg-[#16161F] border border-white/10 p-5 space-y-4 shadow-2xl">
+        <div class="flex items-center justify-between">
+          <h3 class="text-base font-extrabold text-white">Ajouter à une playlist</h3>
+          <button data-action="closeModal" data-modal="addToPlaylistModal" class="p-1.5 rounded-full bg-white/10 text-white/70 hover:text-white">✕</button>
+        </div>
+        <div id="addModalPlaylistsList" class="space-y-2 max-h-60 overflow-y-auto"></div>
+      </div>
+    </div>
+
+    <!-- ==================== VIDÉO YOUTUBE (TOTALEMENT INVISIBLE) ==================== -->
     <div id="videoHost">
       <div id="videoBar"><span>YouTube</span></div>
       <div id="videoBox"><div id="videoFrame"></div></div>
     </div>
 
+    <!-- ==================== TOAST NOTIFICATION ==================== -->
+    <div id="toastBanner" class="fixed top-16 left-1/2 -translate-x-1/2 z-50 pointer-events-none transition-all duration-300 opacity-0 -translate-y-2">
+      <div class="px-4 py-2.5 rounded-full bg-[#1F1F2C]/95 backdrop-blur-xl border border-purple-500/40 text-xs font-semibold text-white shadow-xl flex items-center gap-2">
+        <span class="w-2 h-2 rounded-full bg-[#FF2E93]"></span>
+        <span id="toastText">Action effectuée</span>
+      </div>
+    </div>
+
   </div>
+
   <script type="module" src="js/ui.js"></script>
 </body>
 </html>
