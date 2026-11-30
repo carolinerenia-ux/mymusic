@@ -33,6 +33,7 @@
 - [x] Connexion avec e-mail et mot de passe dans la fenêtre Profil.
 - [x] Une bibliothèque privée par compte, avec fusion des changements entre appareils.
 - [x] Modifications hors connexion gardées sur l'appareil, puis envoyées.
+- [x] Clé YouTube liée à chaque compte et retrouvée sur tous ses appareils (table privée `user_settings`).
 - [x] Tests avec un faux serveur local.
 - [ ] Créer le projet Supabase et exécuter `supabase/schema.sql`.
 - [ ] Créer les deux comptes, puis fermer les inscriptions.
@@ -43,7 +44,7 @@
 - [x] Icône qui s'ouvre comme un raccourci vers le navigateur.
 - [x] Publié sur GitHub Pages : https://carolinerenia-ux.github.io/mymusic/
 - [ ] Créer la clé YouTube, limitée à l'adresse du site et à YouTube Data API v3.
-- [ ] Ajouter la clé YouTube et se connecter sur chaque appareil.
+- [ ] Se connecter sur chaque appareil, et ajouter la clé YouTube une seule fois par compte.
 - [ ] Tester sur iPhone et Android : raccourci vers Brave, lecture dans MyMusic, enchaînement des titres et écran verrouillé.
 
 ## À savoir

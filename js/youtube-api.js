@@ -2,21 +2,17 @@
 // et ajout d'un titre par son lien (sans clé).
 
 import { isVideoId } from './library.js';
+import { Keys } from './key-store.js';
 
 const API = 'https://www.googleapis.com/youtube/v3/';
-const KEY_STORAGE = 'mm_yt_key';
 const CACHE_STORAGE = 'mm_yt_cache';
 const COUNT_STORAGE = 'mm_yt_count';
 const CACHE_TIME = 24 * 60 * 60 * 1000;
 const CACHE_MAX = 80; // assez pour tous les genres et les autres recherches
 const TIMEOUT = 8000;
 
-export const getKey = () => localStorage.getItem(KEY_STORAGE) || '';
-
-export function setKey(key) {
-  if (key) localStorage.setItem(KEY_STORAGE, key);
-  else localStorage.removeItem(KEY_STORAGE);
-}
+export const getKey = () => Keys.get();
+export const setKey = (key) => Keys.set(key);
 
 function readJSON(key) {
   try {

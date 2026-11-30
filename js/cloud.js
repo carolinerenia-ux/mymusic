@@ -1,8 +1,9 @@
 // Connexion aux comptes et synchronisation de la bibliothèque avec Supabase.
-// Seuls les identifiants des titres et les noms de playlists sont envoyés.
+// Envoyés : identifiants des titres, noms de playlists et, dans une table à part, clé YouTube.
 
 import { SUPABASE_URL, SUPABASE_KEY } from './config.js';
 import { Store } from './store.js';
+import { Keys } from './key-store.js';
 import { cleanLibrary, emptyLibrary, isLibrary, mergeLibrary, same } from './library.js';
 
 const SDK = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/+esm';
@@ -14,6 +15,7 @@ let starting = null;
 let running = null;
 let again = false;
 let timer;
+let keyQueue = Promise.resolve();
 
 const emit = (name) => window.dispatchEvent(new CustomEvent(name));
 
@@ -66,8 +68,12 @@ export const Cloud = {
     const isNew = this.user?.id !== user.id;
     this.user = { id: user.id, email: user.email };
     if (Store.switchOwner(user.id)) emit('mm-owner-changed');
-    if (isNew) this.sync();
-    else emit('mm-cloud');
+    if (isNew) {
+      this.sync();
+      this.syncKey();
+    } else {
+      emit('mm-cloud');
+    }
   },
 
   async signIn(email, password) {
@@ -86,11 +92,13 @@ export const Cloud = {
   async signOut() {
     if (!await this.start()) throw new Error(messageOf());
     clearTimeout(timer);
-    await this.sync();
+    const owner = this.user?.id;
+    await Promise.all([this.sync(), this.syncKey()]);
     const { error } = await client.auth.signOut({ scope: 'local' });
     if (error) throw new Error(messageOf(error));
-    const complete = !Store.hasUnsyncedChanges();
+    const complete = !Store.hasUnsyncedChanges() && !(owner && Keys.isPending(owner));
     this.user = null;
+    Keys.signOut(owner);
     Store.signOut();
     this.setStatus('signedOut');
     emit('mm-owner-changed');
@@ -163,6 +171,44 @@ export const Cloud = {
       if (stillOwner()) this.setStatus('error');
       return false;
     }
+  },
+
+  // Clé YouTube du compte : une demande à la fois. Renvoie true si elle est à jour en ligne.
+  syncKey() {
+    keyQueue = keyQueue.then(() => this.syncKeyOnce()).catch(() => false);
+    return keyQueue;
+  },
+
+  async syncKeyOnce() {
+    const owner = this.user?.id;
+    const stillOwner = () => this.user?.id === owner && Store.owner === owner;
+    if (!client || !owner || !stillOwner()) return false;
+    const table = () => client.from('user_settings');
+
+    if (!Keys.isPending(owner)) {
+      const { data: row, error } = await table()
+        .select('youtube_key').eq('user_id', owner).maybeSingle();
+      if (error || !stillOwner()) return false;
+      // La clé a pu être changée ici pendant la lecture : dans ce cas, on l'envoie.
+      if (!Keys.isPending(owner)) {
+        const changed = row
+          ? Keys.receive(owner, row.youtube_key || '')
+          : Keys.adoptGuestKey(owner);
+        if (changed) emit('mm-key-changed');
+        if (row || !changed) return true;
+      }
+    }
+
+    const key = Keys.get(owner);
+    const { error } = await table().upsert({
+      user_id: owner,
+      youtube_key: key || null,
+      updated_at: new Date().toISOString()
+    });
+    if (error) return false;
+    if (Keys.get(owner) !== key) return this.syncKeyOnce(); // changée pendant l'envoi
+    Keys.clearPending(owner);
+    return true;
   }
 };
 
@@ -171,6 +217,7 @@ window.addEventListener('mm-change', () => Cloud.schedule());
 async function resume() {
   await Cloud.start();
   Cloud.sync();
+  Cloud.syncKey();
 }
 window.addEventListener('online', resume);
 document.addEventListener('visibilitychange', () => {

@@ -522,7 +522,14 @@ function onOwnerChanged() {
   toggleModal('createPlaylistModal', false);
   Player.close();
   Player.setQueue(Store.state.recentIds);
+  renderConnection();
   onLibraryUpdated();
+}
+
+// Clé reçue du compte, ajoutée ou supprimée.
+function onKeyChanged() {
+  renderConnection();
+  refreshSavedTracks().finally(loadRecommendations);
 }
 
 function onLibraryUpdated() {
@@ -537,6 +544,9 @@ function openEngine() {
   $('youtubeKeyInput').value = '';
   $('youtubeKeyInput').placeholder = connected ? 'Clé enregistrée ✓' : 'Colle ta clé ici';
   $('removeKeyBtn').classList.toggle('hidden', !connected);
+  $('keyLabel').textContent = Store.owner
+    ? 'Ta clé YouTube (liée à ton compte) :'
+    : 'Ta clé YouTube (gardée sur cet appareil) :';
   $('searchCountText').textContent = `${plural(YT.searchesToday(), 'recherche')} aujourd'hui sur cet appareil`;
   toggleModal('audioEngineModal', true);
 }
@@ -748,7 +758,7 @@ const actions = {
   },
   openEngine,
   closeModal({ modal }) { toggleModal(modal, false); },
-  saveKey() {
+  async saveKey() {
     const key = $('youtubeKeyInput').value.trim();
     if (!key) {
       showToast('Colle d’abord ta clé YouTube');
@@ -756,17 +766,19 @@ const actions = {
     }
     YT.setKey(key);
     toggleModal('audioEngineModal', false);
-    renderConnection();
-    showToast('Clé enregistrée sur cet appareil');
-    loadRecommendations();
-    refreshSavedTracks();
+    onKeyChanged();
+    if (!Store.owner) showToast('Clé enregistrée sur cet appareil');
+    else showToast(await Cloud.syncKey() ? 'Clé enregistrée dans ton compte'
+      : 'Clé gardée ici : elle sera envoyée à ton compte plus tard');
   },
-  removeKey() {
+  async removeKey() {
+    if (Store.owner && !confirm('Supprimer cette clé de ton compte, sur tous tes appareils ?')) return;
     YT.setKey('');
     toggleModal('audioEngineModal', false);
-    renderConnection();
-    loadRecommendations();
-    showToast('Clé supprimée de cet appareil');
+    onKeyChanged();
+    if (!Store.owner) showToast('Clé supprimée de cet appareil');
+    else showToast(await Cloud.syncKey() ? 'Clé supprimée de ton compte'
+      : 'Clé supprimée ici : ton compte sera mis à jour plus tard');
   },
   exportBackup
 };
@@ -835,6 +847,7 @@ $('passwordForm').addEventListener('submit', (event) => {
 });
 window.addEventListener('mm-cloud', renderAccount);
 window.addEventListener('mm-owner-changed', onOwnerChanged);
+window.addEventListener('mm-key-changed', onKeyChanged);
 window.addEventListener('mm-library-updated', onLibraryUpdated);
 window.addEventListener('mm-storage-error', () => showToast('Stockage plein : modification non enregistrée'));
 
