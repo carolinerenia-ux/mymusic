@@ -35,9 +35,10 @@
 - [x] Modifications hors connexion gardées sur l'appareil, puis envoyées.
 - [x] Clé YouTube liée à chaque compte et retrouvée sur tous ses appareils (table privée `user_settings`).
 - [x] Tests avec un faux serveur local.
-- [ ] Créer le projet Supabase et exécuter `supabase/schema.sql`.
-- [ ] Créer les deux comptes, puis fermer les inscriptions.
-- [ ] Remplir `js/config.js` avec l'adresse du projet et la clé « publishable ».
+- [x] Créer le projet Supabase et exécuter `supabase/schema.sql`.
+- [x] Fermer les inscriptions.
+- [ ] Vérifier que les deux comptes peuvent se connecter.
+- [x] Remplir `js/config.js` avec l'adresse du projet et la clé « publishable ».
 - [ ] Vérifier sur le vrai projet que chaque compte ne voit que sa bibliothèque.
 
 ## Phase 5 : Mise en ligne et téléphones (à faire)
