@@ -98,12 +98,17 @@ function parseDuration(iso = '') {
   return d * 86400 + h * 3600 + min * 60 + Number(s);
 }
 
+// Versions audio publiées automatiquement (« Artiste - Topic ») : YouTube bloque
+// souvent leur lecture sur les autres sites, contrairement aux clips officiels.
+const isTopic = (channel) => / - Topic$/.test(channel || '');
+
 function toTrack(item) {
   const thumbs = item.snippet.thumbnails || {};
   return {
     id: item.id,
     title: item.snippet.title,
     artist: item.snippet.channelTitle.replace(/ - Topic$/, ''),
+    topic: isTopic(item.snippet.channelTitle),
     cover: (thumbs.maxres || thumbs.medium || thumbs.high || thumbs.default || {}).url || '',
     duration: parseDuration(item.contentDetails?.duration),
     fetchedAt: Date.now()
@@ -123,11 +128,13 @@ export async function fetchTracks(ids) {
 }
 
 export function searchMusic(query) {
-  return cached(`s:${query.trim().toLowerCase()}`, async () => {
+  return cached(`s3:${query.trim().toLowerCase()}`, async () => {
     const data = await call('search', {
       part: 'snippet',
       type: 'video',
       videoCategoryId: '10', // Musique
+      videoEmbeddable: 'true', // lisible dans MyMusic
+      videoSyndicated: 'true',
       regionCode: 'FR',
       maxResults: '25',
       q: query
@@ -136,21 +143,22 @@ export function searchMusic(query) {
     const ids = data.items.map((item) => item.id.videoId).filter(isVideoId);
     if (!ids.length) return [];
     const byId = new Map((await fetchTracks(ids)).map((t) => [t.id, t]));
-    return ids.map((id) => byId.get(id)).filter(Boolean);
+    return ids.map((id) => byId.get(id)).filter((t) => t && !t.topic);
   });
 }
 
 // N'utilise pas le quota de recherche.
 export function trendingMusic() {
-  return cached('trending', async () => {
+  return cached('trending3', async () => {
     const data = await call('videos', {
-      part: 'snippet,contentDetails',
+      part: 'snippet,contentDetails,status',
       chart: 'mostPopular',
       videoCategoryId: '10',
       regionCode: 'FR',
       maxResults: '25'
     });
-    return data.items.map(toTrack);
+    return data.items.filter((item) => item.status?.embeddable !== false)
+      .map(toTrack).filter((t) => !t.topic);
   });
 }
 
@@ -181,6 +189,7 @@ export async function trackFromLink(id) {
     id,
     title: data.title,
     artist: String(data.author_name || '').replace(/ - Topic$/, ''),
+    topic: isTopic(data.author_name),
     // Même image en format large, sans bandes noires en haut et en bas.
     cover: String(data.thumbnail_url || '').replace('/hqdefault.', '/mqdefault.'),
     duration: 0,

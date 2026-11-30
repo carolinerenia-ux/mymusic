@@ -1,7 +1,7 @@
 {
   "name": "MyMusic",
   "short_name": "MyMusic",
-  "description": "Ta musique et tes playlists, à écouter sur YouTube",
+  "description": "Ta musique et tes playlists, avec le lecteur YouTube",
   "lang": "fr",
   "id": "./",
   "start_url": "./",

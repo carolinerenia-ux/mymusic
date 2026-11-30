@@ -1,7 +1,8 @@
 // Affichage, actions et démarrage de l'application.
 
 import { Store } from './store.js';
-import { Player, MAX_QUEUE, shuffled } from './player.js';
+import { Player, shuffled } from './player.js';
+import { placeVideo } from './player-view.js';
 import { Discover } from './discover.js';
 import { Cloud } from './cloud.js';
 import { GENRES } from './genres.js';
@@ -23,7 +24,8 @@ const ICON = {
   trash: '<path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />',
   more: '<path stroke-linecap="round" stroke-linejoin="round" d="M12 5v.01M12 12v.01M12 19v.01M12 6a1 1 0 110-2 1 1 0 010 2zm0 7a1 1 0 110-2 1 1 0 010 2zm0 7a1 1 0 110-2 1 1 0 010 2z" />',
   back: '<path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7" />',
-  play: '<path d="M8 5v14l11-7z"/>'
+  play: '<path d="M8 5v14l11-7z"/>',
+  pause: '<path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/>'
 };
 
 const view = {
@@ -33,7 +35,7 @@ const view = {
   recommendations: [],
   recoStatus: '',
   flowBusy: false,
-  flowTried: false,
+  seeking: false,
   // query : recherche affichée ; token : ignore les réponses arrivées trop tard.
   search: { query: '', ids: [], loading: false, error: '', token: 0 }
 };
@@ -86,6 +88,12 @@ function trackRow(track, context, playlistId = null) {
       <div class="flex items-center gap-3 min-w-0 flex-1">
         <div class="relative w-12 h-12 rounded-xl overflow-hidden shrink-0 shadow-md">
           <img src="${esc(coverOf(track))}" alt="" loading="lazy" class="w-full h-full object-cover" />
+          ${current && Player.playing ? `
+            <div class="absolute inset-0 bg-black/55 flex items-end justify-center gap-1 pb-2.5">
+              <span class="w-1 bg-[#FF2E93] rounded-full eq-1"></span>
+              <span class="w-1 bg-[#A238FF] rounded-full eq-2"></span>
+              <span class="w-1 bg-cyan-400 rounded-full eq-3"></span>
+            </div>` : ''}
         </div>
         <div class="min-w-0 flex-1">
           <p class="text-sm font-bold ${current ? 'text-[#D49BFF]' : 'text-white'} truncate">${esc(track.title)}</p>
@@ -273,9 +281,7 @@ function renderAddModal() {
 function renderPlayer() {
   const id = Player.currentId;
   const track = id ? Store.getTrack(id)
-    : { title: 'Choisis un titre', artist: 'Il s’ouvrira sur YouTube', cover: '', duration: 0 };
-  const total = Player.queue.length;
-  const position = total ? Player.index + 1 : 0;
+    : { title: 'Choisis un titre', artist: 'Il se lira ici', cover: '', duration: 0 };
 
   for (const prefix of ['mini', 'full']) {
     $(`${prefix}CoverImg`).src = coverOf(track);
@@ -288,22 +294,37 @@ function renderPlayer() {
     btn.querySelector('svg').classList.toggle('fill-current', liked);
   }
 
-  // La barre indique la place du titre dans la file d'écoute.
-  $('miniProgressFill').style.width = total ? `${(position / total) * 100}%` : '0%';
-  const scrubber = $('fullScrubber');
-  scrubber.min = total ? 1 : 0;
-  scrubber.max = total;
-  scrubber.value = position;
-  scrubber.disabled = total < 2;
-  $('queuePositionLabel').textContent = total ? `Titre ${position} sur ${total}` : 'File vide';
-  $('durationLabel').textContent = track.duration ? formatSeconds(track.duration) : '';
-
-  $('shuffleToggleBtn').classList.toggle('text-[#A238FF]', Player.shuffle);
-  $('shuffleToggleBtn').classList.toggle('text-white/60', !Player.shuffle);
+  for (const [name, on] of [['shuffle', Player.shuffle], ['repeat', Player.repeat]]) {
+    $(`${name}ToggleBtn`).classList.toggle('text-[#A238FF]', on);
+    $(`${name}ToggleBtn`).classList.toggle('text-white/60', !on);
+  }
+  for (const prefix of ['mini', 'full']) {
+    $(`${prefix}PlayPauseIcon`).innerHTML = Player.playing ? ICON.pause : ICON.play;
+    $(`${prefix}PlayPauseIcon`).classList.toggle('ml-0.5', !Player.playing);
+  }
+  $('miniEqualizer').classList.toggle('hidden', !Player.playing);
+  renderTime();
 
   const glow = id ? glowOf(id) : '#A238FF';
   $('topAmbientGlow').style.background = `radial-gradient(circle, ${glow} 0%, #FF2E93 65%, transparent 100%)`;
   $('fullPlayerGlow').style.background = `radial-gradient(circle at 50% 28%, ${glow}, #0B0B0F 76%)`;
+}
+
+function renderTime() {
+  const id = Player.currentId;
+  const duration = Player.duration || (id ? Store.getTrack(id).duration : 0);
+  const scrubber = $('fullScrubber');
+  $('miniProgressFill').style.width = duration ? `${Math.min(100, (Player.time / duration) * 100)}%` : '0%';
+  scrubber.disabled = !Player.active || !Player.duration;
+  if (view.seeking) return;
+  scrubber.max = Math.max(1, Math.floor(duration));
+  scrubber.value = Math.floor(Player.time);
+  renderTimeLabels(Player.time, duration);
+}
+
+function renderTimeLabels(time, duration) {
+  $('timeElapsedLabel').textContent = formatSeconds(time);
+  $('timeRemainingLabel').textContent = `-${formatSeconds(Math.max(0, duration - time))}`;
 }
 
 function renderAll() {
@@ -314,26 +335,13 @@ function renderAll() {
   renderPlayer();
 }
 
-function listen() {
-  if (!Player.currentId) {
-    showToast('Choisis d’abord un titre');
-    return;
-  }
-  const opened = Player.open();
-  Store.recordRecent(Player.currentId);
-  renderAll();
-  showToast(Player.queue.length > MAX_QUEUE
-    ? `Les ${opened} premiers titres s'ouvrent sur YouTube`
-    : `${plural(opened)} ouvert${opened > 1 ? 's' : ''} sur YouTube`);
-}
-
 function listenTo(ids, startId, emptyMessage) {
   if (!ids.length) {
     showToast(emptyMessage);
     return;
   }
   Player.setQueue(ids, startId);
-  listen();
+  Player.start();
 }
 
 function idsFor(context, id) {
@@ -370,7 +378,11 @@ function submitSearch() {
   if (!text) return;
   const linkId = YT.parseVideoLink(text);
   if (linkId) {
-    runSearch(text, async () => [await YT.trackFromLink(linkId)]);
+    runSearch(text, async () => {
+      const track = await YT.trackFromLink(linkId);
+      if (track.topic) showToast('Version audio souvent bloquée par YouTube : choisis plutôt le clip officiel');
+      return [track];
+    });
   } else if (!YT.getKey()) {
     openEngine();
     showToast('Ajoute ta clé YouTube, ou colle un lien YouTube');
@@ -496,6 +508,7 @@ function onOwnerChanged() {
   view.pendingTrack = null;
   toggleModal('addToPlaylistModal', false);
   toggleModal('createPlaylistModal', false);
+  Player.close();
   Player.setQueue(Store.state.recentIds);
   onLibraryUpdated();
 }
@@ -583,8 +596,6 @@ const actions = {
   playPlaylist({ id }) {
     listenTo(Store.getPlaylist(id)?.trackIds || [], undefined, 'Cette playlist est vide');
   },
-  // YouTube doit s'ouvrir juste après un appui : s'il faut préparer les
-  // découvertes, un deuxième appui lance le Flow.
   async startFlow() {
     if (!YT.getKey()) {
       openEngine();
@@ -592,33 +603,39 @@ const actions = {
       return;
     }
     if (view.flowBusy) return;
-    if (!Discover.ready() && !view.flowTried) {
+    if (!Discover.ready()) {
+      const { owner } = Store;
+      const before = Player.currentId;
+      const wasActive = Player.active;
       view.flowBusy = true;
       $('flowLabel').textContent = 'Préparation…';
       await loadRecommendations();
       view.flowBusy = false;
-      view.flowTried = true;
       $('flowLabel').textContent = 'Lancer le Flow';
-      showToast(view.recommendations.length
-        ? 'Ton Flow est prêt : appuie encore pour le lancer' : view.recoStatus);
-      if (!view.recommendations.length) view.flowTried = false;
-      return;
+      // Compte ou titre changé pendant la préparation : on ne coupe pas l'écoute.
+      if (Store.owner !== owner || Player.currentId !== before || Player.active !== wasActive) return;
     }
-    view.flowTried = false;
-    listenTo(Discover.take(), undefined, 'Pas assez de découvertes. Réessaie plus tard');
+    listenTo(Discover.take(), undefined, view.recoStatus || 'Pas assez de découvertes');
     loadRecommendations();
   },
-  listen,
 
-  nextTrack() { Player.select(Player.index + 1); renderAll(); },
-  prevTrack() { Player.select(Player.index - 1); renderAll(); },
+  togglePlay() {
+    if (Player.currentId) Player.toggle();
+    else showToast('Choisis d’abord un titre');
+  },
+  nextTrack() { Player.next(); },
+  prevTrack() { Player.previous(); },
+  closeVideo() { Player.close(); },
   toggleShuffle() {
-    Player.shuffle = !Player.shuffle;
+    Player.toggleShuffle();
     renderPlayer();
     showToast(Player.shuffle ? 'Lecture aléatoire activée' : 'Lecture aléatoire désactivée');
   },
-
-  toggleRepeat() { showToast('La répétition se règle sur YouTube'); },
+  toggleRepeat() {
+    Player.repeat = !Player.repeat;
+    renderPlayer();
+    showToast(Player.repeat ? 'Répétition activée' : 'Répétition désactivée');
+  },
 
   toggleLike({ id }) {
     showToast(Store.toggleLike(id) ? 'Ajouté aux Coups de cœur' : 'Retiré des Coups de cœur');
@@ -768,9 +785,13 @@ $('searchInput').addEventListener('keydown', (event) => {
 $('playlistNameInput').addEventListener('keydown', (event) => {
   if (event.key === 'Enter') actions.confirmCreatePlaylist();
 });
+$('fullScrubber').addEventListener('input', (event) => {
+  view.seeking = true;
+  renderTimeLabels(Number(event.target.value), Player.duration);
+});
 $('fullScrubber').addEventListener('change', (event) => {
-  Player.select(Number(event.target.value) - 1);
-  renderAll();
+  view.seeking = false;
+  Player.seek(Number(event.target.value));
 });
 $('backupInput').addEventListener('change', (event) => importBackup(event.target));
 $('loginForm').addEventListener('submit', (event) => {
@@ -781,6 +802,20 @@ $('passwordForm').addEventListener('submit', (event) => {
   event.preventDefault();
   submitPassword();
 });
+window.addEventListener('mm-track', (event) => {
+  view.seeking = false;
+  placeVideo();
+  Store.recordRecent(event.detail);
+  renderAll();
+});
+window.addEventListener('mm-player-state', renderAll);
+window.addEventListener('mm-player-time', renderTime);
+window.addEventListener('mm-player-closed', () => {
+  view.seeking = false;
+  placeVideo();
+  renderAll();
+});
+window.addEventListener('mm-player-message', (event) => showToast(event.detail));
 window.addEventListener('mm-cloud', renderAccount);
 window.addEventListener('mm-owner-changed', onOwnerChanged);
 window.addEventListener('mm-library-updated', onLibraryUpdated);
@@ -795,6 +830,7 @@ renderAll();
 renderAccount();
 refreshSavedTracks().finally(loadRecommendations);
 Cloud.start();
+Player.preload();
 
 if ('serviceWorker' in navigator) {
   navigator.serviceWorker.register('sw.js').catch(() => {});

@@ -1,0 +1,96 @@
+/* Vidéo YouTube intégrée. Règles à respecter : toujours visible pendant la
+   lecture, 200 x 200 px minimum, rien devant, pas de coins coupés.
+   body[data-video] : dock (petite vidéo), full (grand lecteur), modal (fenêtre ouverte). */
+
+#videoHost {
+  position: fixed;
+  z-index: 60; /* au-dessus de tout : rien ne peut la recouvrir */
+  display: none;
+  background: #000;
+  box-shadow: 0 14px 35px rgba(0, 0, 0, 0.85);
+}
+body[data-video] #videoHost { display: block; }
+#videoBox { width: 100%; height: 200px; }
+#videoBox > * { display: block; width: 100%; height: 100%; border: 0; }
+
+#videoBar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 28px;
+  padding: 0 4px 0 10px;
+  background: #16161F;
+  color: rgba(255, 255, 255, 0.75);
+  font-size: 11px;
+  font-weight: 600;
+}
+body[data-video="full"] #videoBar,
+body[data-video="modal"] #videoBar { display: none; }
+
+/* Grand lecteur : la vidéo prend exactement la place de la pochette (player-view.js) */
+body[data-video="full"] #videoBox { height: 100%; }
+#fullPlayerModal > :nth-child(3) > div { min-width: 200px; min-height: 200px; }
+
+/* ---------- Mobile ---------- */
+body[data-video="dock"] #videoHost {
+  bottom: 148px;
+  left: 50%;
+  width: min(calc(100% - 24px), 356px);
+  transform: translateX(-50%);
+}
+body[data-video="dock"] #appShell > #mainViewport { padding-bottom: 410px; }
+
+body[data-video="modal"] #videoHost {
+  top: 12px;
+  left: 50%;
+  width: min(calc(100% - 24px), 356px);
+  transform: translateX(-50%);
+}
+body[data-video="modal"] .app-modal { align-items: flex-start; padding-top: 226px; }
+body[data-video="modal"] .app-modal > div { max-height: 100%; overflow-y: auto; }
+body[data-video="modal"] #toastBanner { top: 220px; z-index: 70; }
+
+/* ---------- Tablette ---------- */
+@media (min-width: 700px) and (max-width: 1023px) {
+  body[data-video="dock"] #videoHost { right: 24px; left: auto; transform: none; }
+}
+
+/* ---------- Ordinateur : sous le menu de gauche, même avec une fenêtre ouverte ---------- */
+@media (min-width: 1024px) {
+  body[data-video="dock"] #videoHost,
+  body[data-video="modal"] #videoHost {
+    top: auto;
+    right: auto;
+    bottom: 16px;
+    left: 16px;
+    width: 200px;
+    transform: none;
+  }
+  body[data-video="dock"] #appShell > #mainViewport { padding-bottom: 140px; }
+  body[data-video="modal"] .app-modal { align-items: center; padding: 16px 16px 16px 248px; }
+  body[data-video="modal"] #toastBanner { top: 64px; }
+}
+
+/* ---------- Téléphone couché : vidéo à droite, contenu à gauche ---------- */
+@media (orientation: landscape) and (max-height: 500px) and (max-width: 1023px) {
+  body[data-video="dock"] #videoHost {
+    top: 4px;
+    right: 8px;
+    bottom: auto;
+    left: auto;
+    width: 220px;
+    transform: none;
+  }
+  body[data-video="dock"] #appShell { margin-right: 236px; }
+  body[data-video="dock"] #appShell > #mainViewport { padding-bottom: 150px; }
+  body[data-video="dock"] #toastBanner { left: 8px; max-width: calc(100% - 252px); transform: none; }
+
+  body[data-video="modal"] #videoHost {
+    top: 12px;
+    left: 12px;
+    width: 220px;
+    transform: none;
+  }
+  body[data-video="modal"] .app-modal { align-items: center; padding: 12px 12px 12px 244px; }
+  body[data-video="modal"] #toastBanner { top: 12px; left: 244px; transform: none; }
+}

@@ -2,7 +2,7 @@
 
 ## Vision du projet
 - **Objectif :** une application musicale gratuite et privée pour deux personnes, avec une belle interface, leurs playlists et des découvertes.
-- **Fonctionnement :** MyMusic gère la recherche et la bibliothèque. L'écoute se fait sur YouTube, dans le navigateur choisi (Brave, par exemple). C'est le navigateur qui peut continuer la lecture écran verrouillé, pas MyMusic.
+- **Fonctionnement :** MyMusic gère la recherche, la bibliothèque et la lecture, sans quitter l'application. Elle utilise le lecteur officiel YouTube, dont la vidéo doit rester visible. Les pubs et l'écran verrouillé dépendent de YouTube et du navigateur, pas de MyMusic.
 - **Architecture :** site léger sur **GitHub Pages**, recherche avec l'**API YouTube**, comptes et synchronisation avec **Supabase**.
 
 ## Phase 1 : Interface (terminée)
@@ -15,7 +15,10 @@
 - [x] Recherche et 36 genres musicaux (`js/genres.js`) avec l'API YouTube, résultats gardés 24 h.
 - [x] Ajout d'un titre avec son lien YouTube, sans clé.
 - [x] Favoris, playlists, historique et sauvegarde.
-- [x] Ouverture d'un titre ou d'une file (50 titres maximum) sur YouTube.
+- [x] Lecture dans MyMusic : pause, avance, précédent, suivant, aléatoire, répétition et enchaînement automatique.
+- [x] Vidéo toujours visible : à la place de la pochette dans le grand lecteur, en petit pendant la navigation.
+- [x] Versions « Artiste - Topic », souvent bloquées, retirées des recherches ; titres bloqués passés automatiquement.
+- [ ] Vérifier le pays utilisé pour les recherches (`regionCode`, France pour l'instant).
 - [ ] Tester la recherche avec une vraie clé YouTube.
 
 ## Phase 3 : Mon Flow (code terminé)
@@ -41,10 +44,10 @@
 - [x] Publié sur GitHub Pages : https://carolinerenia-ux.github.io/mymusic/
 - [ ] Créer la clé YouTube, limitée à l'adresse du site et à YouTube Data API v3.
 - [ ] Ajouter la clé YouTube et se connecter sur chaque appareil.
-- [ ] Tester sur iPhone et Android : raccourci vers Brave, ouverture de YouTube, enchaînement des titres et écran verrouillé.
+- [ ] Tester sur iPhone et Android : raccourci vers Brave, lecture dans MyMusic, enchaînement des titres et écran verrouillé.
 
 ## À savoir
 - Le quota par défaut est de 100 recherches YouTube par jour pour les deux comptes. Ouvrir un Flow déjà prêt n'utilise pas de recherche ; remplir la réserve en utilise jusqu'à 4.
 - Un projet Supabase gratuit est mis en pause après une semaine sans activité. La bibliothèque reste alors utilisable sur les appareils où elle est déjà enregistrée, et se synchronise de nouveau quand le projet est relancé.
-- L'ouverture d'une file sur YouTube utilise une fonction non documentée, qui peut changer.
+- YouTube peut bloquer la lecture d'un titre dans MyMusic, surtout les versions « Artiste - Topic ». Les clips officiels marchent mieux.
 - Ne jamais publier la clé secrète Supabase, la clé YouTube, un mot de passe ou une sauvegarde.

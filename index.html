@@ -134,6 +134,7 @@
     }
   </style>
   <link rel="stylesheet" href="css/responsive.css" />
+  <link rel="stylesheet" href="css/player.css" />
 </head>
 <body class="min-h-screen flex justify-center">
 
@@ -185,7 +186,7 @@
         <div class="flex items-center justify-between">
           <div>
             <h1 id="greetingTitle" class="text-2xl font-extrabold tracking-tight text-white">Bonjour</h1>
-            <p class="text-xs text-[#8E8CA3] mt-0.5">Ta musique • Tes playlists • Écoute sur YouTube</p>
+            <p class="text-xs text-[#8E8CA3] mt-0.5">Ta musique • Tes playlists • Écoute ici</p>
           </div>
         </div>
 
@@ -384,7 +385,7 @@
           </div>
           <div class="min-w-0 flex-1">
             <p id="miniTitleText" class="text-sm font-bold text-white truncate">Sélectionne un titre</p>
-            <p id="miniArtistText" class="text-xs text-[#8E8CA3] truncate">YouTube</p>
+            <p id="miniArtistText" class="text-xs text-[#8E8CA3] truncate">MyMusic</p>
           </div>
         </div>
 
@@ -396,7 +397,7 @@
             </svg>
           </button>
 
-          <button data-action="listen" class="w-10 h-10 rounded-full bg-white text-[#0B0B0F] flex items-center justify-center shadow-md active:scale-90 transition" title="Écouter sur YouTube">
+          <button data-action="togglePlay" class="w-10 h-10 rounded-full bg-white text-[#0B0B0F] flex items-center justify-center shadow-md active:scale-90 transition" title="Lecture / Pause">
             <svg id="miniPlayPauseIcon" class="w-5 h-5 fill-current ml-0.5" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
           </button>
         </div>
@@ -450,7 +451,7 @@
         <div class="text-center">
           <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-black/45 border border-white/10 text-[10px] font-bold uppercase tracking-wider text-emerald-300">
             <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
-            Écoute sur YouTube
+            Lecture dans MyMusic
           </span>
         </div>
 
@@ -490,8 +491,8 @@
         <div class="space-y-1.5">
           <input id="fullScrubber" type="range" min="0" max="100" value="0" class="scrubber" />
           <div class="flex justify-between text-[11px] font-medium text-white/60">
-            <span id="queuePositionLabel">File vide</span>
-            <span id="durationLabel"></span>
+            <span id="timeElapsedLabel">0:00</span>
+            <span id="timeRemainingLabel">-0:00</span>
           </div>
         </div>
 
@@ -509,7 +510,7 @@
             </svg>
           </button>
 
-          <button data-action="listen" class="w-16 h-16 rounded-full bg-gradient-to-tr from-[#A238FF] to-[#FF2E93] text-white flex items-center justify-center shadow-[0_0_32px_rgba(162,56,255,0.65)] active:scale-95 transition">
+          <button data-action="togglePlay" class="w-16 h-16 rounded-full bg-gradient-to-tr from-[#A238FF] to-[#FF2E93] text-white flex items-center justify-center shadow-[0_0_32px_rgba(162,56,255,0.65)] active:scale-95 transition">
             <svg id="fullPlayPauseIcon" class="w-8 h-8 fill-current ml-0.5" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
           </button>
 
@@ -539,7 +540,7 @@
     </div>
 
     <!-- ==================== MODAL: PROFIL & SYNCHRONISATION CLOUD (SUPABASE) ==================== -->
-    <div id="profileCloudModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/80 backdrop-blur-md p-4">
+    <div id="profileCloudModal" class="app-modal fixed inset-0 z-50 hidden items-center justify-center bg-black/80 backdrop-blur-md p-4">
       <div class="w-full max-w-sm max-h-full overflow-y-auto no-scrollbar rounded-3xl bg-[#16161F] border border-white/10 p-5 space-y-5 shadow-2xl">
         <div class="flex items-center justify-between">
           <div class="flex items-center gap-2.5">
@@ -624,7 +625,7 @@
     </div>
 
     <!-- ==================== MODAL: CONNEXION YOUTUBE ==================== -->
-    <div id="audioEngineModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/80 backdrop-blur-md p-4">
+    <div id="audioEngineModal" class="app-modal fixed inset-0 z-50 hidden items-center justify-center bg-black/80 backdrop-blur-md p-4">
       <div class="w-full max-w-sm rounded-3xl bg-[#16161F] border border-white/10 p-5 space-y-4 shadow-2xl">
         <div class="flex items-center justify-between">
           <div class="flex items-center gap-2.5">
@@ -639,7 +640,7 @@
         </div>
 
         <p class="text-xs text-white/80 leading-relaxed bg-[#0B0B0F] p-3.5 rounded-2xl border border-white/[0.06]">
-          La clé sert à la <span class="text-purple-300 font-semibold">recherche, aux genres et aux recommandations</span>. Sans clé, tu peux ajouter un titre en collant son lien YouTube. L'écoute se fait toujours <span class="text-white font-semibold">sur YouTube</span>.
+          La clé sert à la <span class="text-purple-300 font-semibold">recherche, aux genres et aux recommandations</span>. Sans clé, tu peux ajouter un titre en collant son lien YouTube. La lecture utilise <span class="text-white font-semibold">le lecteur officiel YouTube</span>, dans MyMusic.
         </p>
 
         <div class="space-y-1.5">
@@ -657,7 +658,7 @@
     </div>
 
     <!-- ==================== MODAL: CRÉER UNE PLAYLIST ==================== -->
-    <div id="createPlaylistModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/80 backdrop-blur-md p-4">
+    <div id="createPlaylistModal" class="app-modal fixed inset-0 z-50 hidden items-center justify-center bg-black/80 backdrop-blur-md p-4">
       <div class="w-full max-w-sm rounded-3xl bg-[#16161F] border border-white/10 p-5 space-y-4 shadow-2xl">
         <div class="flex items-center justify-between">
           <h3 class="text-base font-extrabold text-white">Créer une playlist</h3>
@@ -679,7 +680,7 @@
     </div>
 
     <!-- ==================== MODAL: AJOUTER À UNE PLAYLIST ==================== -->
-    <div id="addToPlaylistModal" class="fixed inset-0 z-50 hidden items-end sm:items-center justify-center bg-black/80 backdrop-blur-md p-4">
+    <div id="addToPlaylistModal" class="app-modal fixed inset-0 z-50 hidden items-end sm:items-center justify-center bg-black/80 backdrop-blur-md p-4">
       <div class="w-full max-w-sm rounded-3xl bg-[#16161F] border border-white/10 p-5 space-y-4 shadow-2xl">
         <div class="flex items-center justify-between">
           <div class="min-w-0">
@@ -701,6 +702,17 @@
           + Créer une nouvelle playlist
         </button>
       </div>
+    </div>
+
+    <!-- ==================== VIDÉO YOUTUBE (TOUJOURS VISIBLE PENDANT LA LECTURE) ==================== -->
+    <div id="videoHost">
+      <div id="videoBar">
+        <span>YouTube</span>
+        <button data-action="closeVideo" class="p-1 text-white/70 hover:text-white" title="Arrêter et fermer la vidéo">
+          <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" /></svg>
+        </button>
+      </div>
+      <div id="videoBox"><div id="videoFrame"></div></div>
     </div>
 
     <!-- ==================== TOAST NOTIFICATION ==================== -->
