@@ -322,6 +322,18 @@ function renderTime() {
   renderTimeLabels(Player.time, duration);
 }
 
+// Un lien YouTube ne donne pas la durée : on l'enregistre dès que le lecteur la connaît.
+function saveDuration() {
+  const id = Player.currentId;
+  const duration = Math.round(Player.duration);
+  if (!id || !duration || !Player.playing) return;
+  const track = Store.getTrack(id);
+  if (!track.fetchedAt || track.duration) return;
+  Store.remember([{ ...track, duration }]);
+  Store.save();
+  renderAll();
+}
+
 function renderTimeLabels(time, duration) {
   $('timeElapsedLabel').textContent = formatSeconds(time);
   $('timeRemainingLabel').textContent = `-${formatSeconds(Math.max(0, duration - time))}`;
@@ -771,6 +783,25 @@ document.addEventListener('error', (event) => {
   if (img.tagName === 'IMG' && !img.src.endsWith(FALLBACK_COVER)) img.src = FALLBACK_COVER;
 }, true);
 
+// Relié en premier : le lecteur reste à jour même si un autre élément manque.
+window.addEventListener('mm-track', (event) => {
+  view.seeking = false;
+  placeVideo();
+  Store.recordRecent(event.detail);
+  renderAll();
+});
+window.addEventListener('mm-player-state', renderAll);
+window.addEventListener('mm-player-time', () => {
+  saveDuration();
+  renderTime();
+});
+window.addEventListener('mm-player-closed', () => {
+  view.seeking = false;
+  placeVideo();
+  renderAll();
+});
+window.addEventListener('mm-player-message', (event) => showToast(event.detail));
+
 let typingTimer;
 $('searchInput').addEventListener('input', () => {
   clearTimeout(typingTimer);
@@ -802,20 +833,6 @@ $('passwordForm').addEventListener('submit', (event) => {
   event.preventDefault();
   submitPassword();
 });
-window.addEventListener('mm-track', (event) => {
-  view.seeking = false;
-  placeVideo();
-  Store.recordRecent(event.detail);
-  renderAll();
-});
-window.addEventListener('mm-player-state', renderAll);
-window.addEventListener('mm-player-time', renderTime);
-window.addEventListener('mm-player-closed', () => {
-  view.seeking = false;
-  placeVideo();
-  renderAll();
-});
-window.addEventListener('mm-player-message', (event) => showToast(event.detail));
 window.addEventListener('mm-cloud', renderAccount);
 window.addEventListener('mm-owner-changed', onOwnerChanged);
 window.addEventListener('mm-library-updated', onLibraryUpdated);
