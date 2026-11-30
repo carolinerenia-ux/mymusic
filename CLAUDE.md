@@ -15,7 +15,7 @@
 `js/ui.js` (display, actions, startup) · `js/store.js` (device library) · `js/library.js` (data format, merge) · `js/cloud.js` (accounts, sync) · `js/youtube-api.js` · `js/discover.js` · `js/genres.js` (genre tiles; each one is a YouTube search) · `js/player.js` · `js/config.js` (public Supabase URL and publishable key) · `sw.js` (bump `CACHE` and update `FILES` when app files change) · `mymusic.html` (original design, **never edit**).
 
 ## Development Rules & Guidelines
-1. **Design Integrity:** `mymusic.html` is the visual reference. Keep its colors (`#0B0B0F`, `#A238FF`, `#FF2E93`), layout and components in `index.html`. Add only what is missing, inside the existing style.
+1. **Design Integrity:** `mymusic.html` is the visual reference. Keep its colors (`#0B0B0F`, `#A238FF`, `#FF2E93`), layout and components in `index.html`. Add only what is missing, inside the existing style. Larger screens and landscape phones are handled only in `css/responsive.css` (tablet from 700px, sidebar from 1024px); portrait phones keep the original layout.
 2. **YouTube Rules:** No audio extraction, download, hidden player, ad blocking or background playback code. Do not prompt users to install a browser. Keep YouTube data 30 days at most without refreshing it, and never send it to Supabase (IDs and playlist names only).
 3. **Search Quota:** `search.list` is limited to 100 calls per day by default, shared by both users. Never search while typing; keep the 24-hour cache and the discovery reserve.
 4. **Secrets:** The repository is public. Never commit the Supabase secret key, the YouTube key, passwords or library backups. Only the Supabase publishable key goes in `js/config.js`.

@@ -8,6 +8,8 @@
 ## Phase 1 : Interface (terminée)
 - Design d'origine dans `mymusic.html`, à ne pas modifier. `index.html` garde ses couleurs, ses écrans et ses composants.
 
+- [x] Affichage adapté au téléphone, à la tablette et à l'ordinateur (`css/responsive.css`). Le mobile en portrait ne change pas.
+
 ## Phase 2 : Recherche et bibliothèque (code terminé)
 - [x] Code séparé en modules dans `js/`.
 - [x] Recherche et 36 genres musicaux (`js/genres.js`) avec l'API YouTube, résultats gardés 24 h.
@@ -36,7 +38,7 @@
 
 ## Phase 5 : Mise en ligne et téléphones (à faire)
 - [x] Icône qui s'ouvre comme un raccourci vers le navigateur.
-- [ ] Publier sur GitHub Pages (dépôt public avec l'offre gratuite).
+- [x] Publié sur GitHub Pages : https://carolinerenia-ux.github.io/mymusic/
 - [ ] Créer la clé YouTube, limitée à l'adresse du site et à YouTube Data API v3.
 - [ ] Ajouter la clé YouTube et se connecter sur chaque appareil.
 - [ ] Tester sur iPhone et Android : raccourci vers Brave, ouverture de YouTube, enchaînement des titres et écran verrouillé.

@@ -1,0 +1,148 @@
+/* Affichage tablette, ordinateur et téléphone couché. Le mobile en portrait
+   (moins de 700 px) garde le design d'origine : aucune règle ne s'y applique.
+   Les sélecteurs avec un id passent avant les classes Tailwind. */
+
+/* ---------- Tablette et plus : toute la largeur ---------- */
+@media (min-width: 700px) {
+  #appShell {
+    max-width: none;
+    border: 0;
+    overflow: clip; /* comme hidden, mais l'en-tête reste visible au défilement */
+  }
+
+  #appShell > #topAmbientGlow { width: 760px; }
+
+  #appShell > header { padding-left: 32px; padding-right: 32px; }
+
+  #appShell > #mainViewport {
+    width: 100%;
+    max-width: 1000px;
+    margin: 0 auto;
+    padding: 28px 32px 190px;
+    overflow: visible;
+  }
+
+  #appShell > #miniPlayer { max-width: 680px; }
+  #appShell > nav { max-width: none; justify-content: center; gap: 40px; }
+
+  /* Titres sur deux colonnes */
+  #recommendationsList,
+  #searchResultsList,
+  #favoritesTrackList,
+  #playlistsContentArea > .space-y-4 > .space-y-2 {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px 14px;
+  }
+  #recommendationsList > *,
+  #searchResultsList > *,
+  #favoritesTrackList > *,
+  #playlistsContentArea > .space-y-4 > .space-y-2 > * { margin: 0; }
+  #recommendationsList > :only-child,
+  #searchResultsList > :only-child,
+  #favoritesTrackList > :only-child,
+  #playlistsContentArea > .space-y-4 > .space-y-2 > :only-child { grid-column: 1 / -1; }
+
+  #genreGrid { grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); }
+  #playlistsContentArea > .grid { grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 16px; }
+
+  #fullPlayerModal { max-width: none; }
+  #fullPlayerModal > :nth-child(3) > div { max-width: min(440px, 45vh); }
+  #fullPlayerModal > :last-child { width: 100%; max-width: 520px; margin: 0 auto; }
+}
+
+/* Avec une souris : l'historique passe à la ligne au lieu de glisser au doigt */
+@media (min-width: 700px) and (hover: hover) and (pointer: fine) {
+  #recentCarousel { flex-wrap: wrap; overflow: visible; }
+}
+
+/* ---------- Ordinateur et grande tablette : menu à gauche ---------- */
+@media (min-width: 1024px) {
+  #appShell {
+    --header: 70px;
+    --sidebar: 232px;
+  }
+
+  #appShell > header { height: var(--header); z-index: 40; }
+
+  #appShell > nav {
+    top: var(--header);
+    bottom: 0;
+    left: 0;
+    width: var(--sidebar);
+    padding: 24px 16px;
+    transform: none;
+    flex-direction: column;
+    align-items: stretch;
+    justify-content: flex-start;
+    gap: 6px;
+    border-top: 0;
+    border-right: 1px solid rgba(255, 255, 255, 0.07);
+  }
+  #appShell > nav > .nav-item {
+    flex-direction: row;
+    gap: 14px;
+    padding: 12px 14px;
+  }
+  #appShell > nav > .nav-item > span { font-size: 14px; }
+  #appShell > nav > .nav-item:hover { background: rgba(255, 255, 255, 0.05); }
+  #appShell > nav > .nav-item[class~="text-[#A238FF]"] { background: rgba(162, 56, 255, 0.14); }
+
+  #appShell > #mainViewport {
+    width: calc(100% - var(--sidebar));
+    max-width: none;
+    margin: 0 0 0 var(--sidebar);
+    padding: 32px max(40px, calc((100% - var(--sidebar) - 1240px) / 2)) 140px;
+  }
+
+  #appShell > #miniPlayer {
+    bottom: 20px;
+    left: calc(var(--sidebar) + (100% - var(--sidebar)) / 2);
+    width: calc(100% - var(--sidebar) - 80px);
+    max-width: 860px;
+  }
+}
+
+/* Très grand écran : titres sur trois colonnes */
+@media (min-width: 1500px) {
+  #recommendationsList,
+  #searchResultsList,
+  #favoritesTrackList,
+  #playlistsContentArea > .space-y-4 > .space-y-2 {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+/* ---------- Grand lecteur en deux colonnes : ordinateur et téléphone couché ---------- */
+@media (min-width: 1024px), (orientation: landscape) and (min-width: 560px) and (max-height: 600px) {
+  #fullPlayerModal { max-width: none; }
+  #fullPlayerModal.flex {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: auto 1fr;
+    align-items: center;
+  }
+  /* 1 : halo, 2 : en-tête, 3 : pochette, 4 : commandes */
+  #fullPlayerModal > :nth-child(2) { grid-column: 1 / -1; }
+  #fullPlayerModal > :nth-child(3) { margin: 0; align-items: flex-end; }
+  #fullPlayerModal > :nth-child(3) > div { max-width: min(460px, calc(100vh - 180px)); }
+  #fullPlayerModal > :nth-child(4) { width: 100%; max-width: 520px; margin: 0; }
+}
+
+/* Téléphone couché : éléments plus serrés pour tout voir sans défiler */
+@media (orientation: landscape) and (min-width: 560px) and (max-height: 600px) {
+  #fullPlayerModal > :nth-child(2) { padding-top: 10px; padding-bottom: 0; }
+  #fullPlayerModal > :nth-child(3) > div { max-width: min(460px, calc(100vh - 90px)); }
+  #fullPlayerModal > :nth-child(4) { padding-top: 0; padding-bottom: 10px; }
+  #fullPlayerModal > :nth-child(4) > * { margin-top: 8px; }
+  #audioEngineModal > div { max-height: 100%; overflow-y: auto; }
+}
+
+/* Téléphone couché : en-tête, menu et mini-lecteur prennent moins de place */
+@media (orientation: landscape) and (min-width: 700px) and (max-width: 1023px) and (max-height: 500px) {
+  #appShell > header { position: relative; padding-top: 8px; padding-bottom: 8px; }
+  #appShell > #mainViewport { padding-top: 16px; padding-bottom: 130px; }
+  #appShell > nav { padding-top: 2px; padding-bottom: 2px; }
+  #appShell > nav > .nav-item { flex-direction: row; gap: 8px; min-height: 44px; }
+  #appShell > #miniPlayer { bottom: 54px; max-width: 520px; padding: 5px 10px; }
+}
