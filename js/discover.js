@@ -5,15 +5,21 @@
 
 import { Store } from './store.js';
 import { shuffled } from './player.js';
+import { mainArtist, norm, songKey } from './titles.js';
 import * as YT from './youtube-api.js';
 
-export const FLOW_SIZE = 20;
-export const FLOW_LIKED = 6;
+export const FLOW_SIZE = 30;
+export const FLOW_LIKED = 9;
 const FLOW_NEW = FLOW_SIZE - FLOW_LIKED;
 
-const SEEDS = 2;              // artistes préférés utilisés pour remplir la réserve
-const SIMILAR_PER_SEED = 2;   // donc 4 recherches YouTube au maximum
-const DAILY_SEARCHES = 40;    // par appareil, pour en laisser pour le reste
+const SEEDS = 4;              // artistes préférés utilisés pour remplir la réserve
+const SIMILAR_PER_SEED = 2;   // donc 8 recherches YouTube au maximum (50 résultats chacune)
+const DAILY_SEARCHES = 32;    // par appareil, pour en laisser pour le reste
+const MIN_ARTISTS = 4;        // en dessous, la réserve n'est plus assez variée
+const REFILL_DELAY = 6 * 60 * 60 * 1000;
+const POOL_MAX = 600;
+const USED_MAX = 80;          // artistes utilisés récemment, à éviter
+const DISLIKES_TO_BLOCK = 2;  // « Je n'aime pas » avant d'écarter un artiste
 const SEEN_MAX = 2000;
 const DAY = 24 * 60 * 60 * 1000;
 const POOL_TIME = 7 * DAY;
@@ -21,8 +27,6 @@ const SIMILAR_TIME = 30 * DAY;
 const SIMILAR_KEY = 'mm_similar';
 const ALGORITHM = 'session_based_days_7500_session_300_contribution_5_threshold_10_limit_100_filter_True_skip_30';
 
-const norm = (s) => String(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '')
-  .toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
 const ownerKey = () => `mm_flow_${Store.owner || 'local'}`;
 const today = () => new Date().toDateString();
 
@@ -40,49 +44,56 @@ function write(key, value) {
   } catch { /* stockage plein : la réserve sera recréée */ }
 }
 
-// seen = découvertes déjà proposées ; pool = réserve ; usage = recherches du jour.
+// seen = découvertes déjà proposées ; pool = réserve ; usage = recherches du jour ;
+// used = artistes déjà utilisés ; disliked = nombre de « Je n'aime pas » par artiste.
 function load(key = ownerKey()) {
   const saved = read(key, {});
+  const list = (value) => (Array.isArray(value) ? value : []);
   return {
-    seen: Array.isArray(saved.seen) ? saved.seen : [],
-    pool: Array.isArray(saved.pool) ? saved.pool : [],
+    seen: list(saved.seen),
+    pool: list(saved.pool),
+    used: list(saved.used),
+    disliked: saved.disliked && typeof saved.disliked === 'object' ? saved.disliked : {},
+    filledAt: Number(saved.filledAt) || 0,
     usage: saved.usage?.day === today() ? saved.usage : { day: today(), n: 0 }
   };
 }
 
-// "Artiste - Titre" si le titre contient l'artiste, sinon le nom de la chaîne.
-export function mainArtist(track) {
-  const parts = track.title.split(/\s[-–—]\s/);
-  const name = parts.length > 1 ? parts[0] : track.artist;
-  return name
-    .replace(/\s*(vevo|official|officiel)$/i, '')
-    .replace(/([a-zà-ÿ])([A-Z])/g, parts.length > 1 ? '$1$2' : '$1 $2')
-    .split(/\s*(?:,|\s&\s|\sx\s|\s(?:feat|ft)\.?\s)\s*/i)[0]
-    .trim();
+const isBlocked = (data, artist) => (data.disliked[norm(artist)] || 0) >= DISLIKES_TO_BLOCK;
+
+// Reconnaît un titre déjà présent dans une liste, même dans une autre version
+// (clip, audio, paroles...). add() complète la liste.
+function songMatcher(tracks) {
+  const ids = new Set();
+  const songs = [];
+  const add = (t) => {
+    ids.add(t.id);
+    const entry = { song: songKey(t), artist: norm(mainArtist(t)) };
+    if (entry.song.length >= 2 && entry.artist.length >= 2) songs.push(entry);
+  };
+  tracks.forEach(add);
+  const has = (t) => {
+    if (ids.has(t.id)) return true;
+    const song = songKey(t);
+    const title = norm(t.title);
+    const all = norm(t.artist + t.title);
+    return songs.some((k) => all.includes(k.artist)
+      && (k.song === song || (k.song.length >= 6 && title.includes(k.song))));
+  };
+  return { add, has };
 }
 
-function songName(track) {
-  return norm(track.title.split(/\s[-–—]\s/).pop().replace(/[([].*?[)\]]/g, ''));
-}
-
-// Reconnaît aussi une autre version d'un titre connu (clip, audio, paroles...).
-function isSameSong(a, b) {
-  if (a.id === b.id) return true;
-  const song = songName(a);
-  const artist = norm(mainArtist(a));
-  return song.length >= 3 && artist.length >= 2
-    && norm(b.title).includes(song) && norm(b.artist + b.title).includes(artist);
-}
-
-function isDiscovery(track, seen) {
-  return !Store.savedIds().includes(track.id) && !seen.includes(track.id)
-    && !Store.savedTracks().some((known) => isSameSong(known, track));
-}
-
+// Découvertes encore valables, sans la bibliothèque ni ce qui a déjà été proposé ou refusé.
 function available(data) {
   const source = Store.state.likedIds.length ? 'similar' : 'trending';
+  const saved = new Set(Store.savedIds());
+  const seen = new Set(data.seen);
+  const known = songMatcher(Store.savedTracks());
   return data.pool.filter((t) => t.source === source
-    && Date.now() - t.fetchedAt < POOL_TIME && isDiscovery(t, data.seen));
+    && Date.now() - t.fetchedAt < POOL_TIME
+    && !saved.has(t.id) && !seen.has(t.id)
+    && !(data.disliked[t.group] >= DISLIKES_TO_BLOCK) && !isBlocked(data, mainArtist(t))
+    && !known.has(t));
 }
 
 // Prend un titre de chaque artiste à tour de rôle, pour varier.
@@ -156,28 +167,36 @@ async function similarArtists(name) {
 }
 
 // ---------------------------------------------------------------- Réserve
-async function chooseSearches(favorites) {
+async function chooseSearches(favorites, data) {
   const known = new Set(favorites.map(norm));
-  const searches = new Set();
+  const used = new Set(data.used);
+  const searches = new Map();
   const spare = [];
+  const add = (name) => searches.set(norm(name), name);
+
   for (const seed of favorites.slice(0, SEEDS)) {
-    const similar = shuffled((await similarArtists(seed)).filter((n) => !known.has(norm(n))));
+    const similar = shuffled((await similarArtists(seed))
+      .filter((n) => !known.has(norm(n)) && !isBlocked(data, n)));
     // Pas d'artiste similaire : d'autres titres de l'artiste préféré.
-    if (!similar.length) searches.add(seed);
-    similar.slice(0, SIMILAR_PER_SEED).forEach((n) => searches.add(n));
-    spare.push(...similar.slice(SIMILAR_PER_SEED));
+    if (!similar.length) add(seed);
+    // D'abord les artistes pas encore utilisés.
+    const fresh = similar.filter((n) => !used.has(norm(n)) && !searches.has(norm(n)));
+    fresh.slice(0, SIMILAR_PER_SEED).forEach(add);
+    spare.push(fresh.slice(SIMILAR_PER_SEED), similar.filter((n) => used.has(norm(n))));
   }
-  // Si une partie manque, l'autre artiste préféré complète la sélection.
-  for (const name of spare) {
+  // Les autres artistes similaires complètent la sélection, les déjà utilisés en dernier.
+  const rest = [...spare.filter((_, i) => i % 2 === 0), ...spare.filter((_, i) => i % 2)].flat();
+  for (const name of rest) {
     if (searches.size >= SEEDS * SIMILAR_PER_SEED) break;
-    searches.add(name);
+    add(name);
   }
-  return [...searches];
+  return [...searches.values()];
 }
 
 async function fill(key) {
   const stillHere = () => ownerKey() === key;
   const found = [];
+  const searched = [];
   let error = null;
 
   if (!Store.state.likedIds.length) {
@@ -186,9 +205,10 @@ async function fill(key) {
   } else {
     const liked = shuffled(Store.getTracks(Store.state.likedIds).filter((t) => t.fetchedAt));
     // Un artiste présent plusieurs fois dans les favoris a plus de chances d'être choisi.
-    const favorites = [...new Set(liked.map(mainArtist).filter(Boolean))];
+    const favorites = [...new Set(liked.map(mainArtist).filter(Boolean))]
+      .filter((name) => !isBlocked(load(key), name));
     if (!favorites.length) throw new Error('Tes coups de cœur sont en cours d’actualisation.');
-    const searches = await chooseSearches(favorites);
+    const searches = await chooseSearches(favorites, load(key));
 
     for (const artist of searches) {
       if (!stillHere()) return;
@@ -201,6 +221,7 @@ async function fill(key) {
       try {
         const tracks = await YT.searchMusic(artist);
         found.push(...shuffled(tracks).map((t) => ({ ...t, source: 'similar', group: norm(artist) })));
+        searched.push(norm(artist));
       } catch (err) {
         error = err;
       }
@@ -215,24 +236,38 @@ async function fill(key) {
   if (!stillHere()) return;
   const data = load(key);
   const pool = available(data);
-  for (const track of found) {
+  const inPool = songMatcher(pool);
+  // Mélange les artistes avant la limite, pour qu'aucun ne prenne toute la place.
+  for (const track of pickVaried(found, found.length)) {
+    if (pool.length >= POOL_MAX) break;
     // Écarte les extraits très courts et les longues compilations.
-    if (track.duration < 60 || track.duration > 600) continue;
-    if (isDiscovery(track, data.seen) && !pool.some((t) => isSameSong(t, track))) pool.push(track);
+    if (track.duration < 60 || track.duration > 600 || inPool.has(track)) continue;
+    inPool.add(track);
+    pool.push(track);
   }
-  write(key, { ...data, pool });
+  write(key, {
+    ...data,
+    pool: available({ ...data, pool }),
+    used: [...new Set([...searched, ...data.used])].slice(0, USED_MAX),
+    filledAt: error ? data.filledAt : Date.now()
+  });
   if (error && !pool.length) throw error;
 }
 
 const filling = new Map();
 
 export const Discover = {
-  // Réserve suffisante pour un Flow complet.
+  // Réserve suffisante et assez variée. Si elle vient d'être remplie, on ne relance
+  // pas de recherches juste parce qu'il y a peu d'artistes.
   ready() {
-    return available(load()).length >= this.needed();
+    const data = load();
+    const pool = available(data);
+    if (pool.length < this.needed()) return false;
+    return new Set(pool.map((t) => t.group)).size >= MIN_ARTISTS
+      || Date.now() - data.filledAt < REFILL_DELAY;
   },
 
-  // Avec moins de 6 coups de cœur, les découvertes complètent les 20 titres.
+  // Avec moins de 9 coups de cœur, les découvertes complètent les 30 titres.
   needed() {
     return Math.max(FLOW_NEW, FLOW_SIZE - Store.state.likedIds.length);
   },
@@ -252,14 +287,16 @@ export const Discover = {
   },
 
   // Crée un Flow et note ses découvertes pour ne pas les proposer à nouveau.
-  take() {
+  // nearby = titres déjà dans la file : leurs coups de cœur ne sont pas repris tout de suite.
+  take(nearby = []) {
     const key = ownerKey();
     const data = load(key);
     const fresh = pickVaried(available(data), this.needed());
     if (!fresh.length) return [];
     // S'il manque des découvertes, on garde la proportion 30 / 70.
     const likedCount = Math.min(FLOW_LIKED, Math.round((fresh.length * FLOW_LIKED) / FLOW_NEW));
-    const liked = shuffled(Store.state.likedIds).slice(0, likedCount);
+    const liked = shuffled(Store.state.likedIds.filter((id) => !nearby.includes(id)))
+      .slice(0, likedCount);
     const ids = fresh.map((t) => t.id);
     const used = new Set(ids);
     write(key, {
@@ -269,5 +306,27 @@ export const Discover = {
     });
     Store.remember(fresh);
     return shuffled([...liked, ...ids]);
+  },
+
+  // « Je n'aime pas » : le titre n'est plus proposé, ni l'artiste au bout de 2 fois.
+  // Renvoie true si l'artiste est maintenant écarté.
+  dislike(track) {
+    const key = ownerKey();
+    const data = load(key);
+    const artist = norm(mainArtist(track));
+    if (!data.seen.includes(track.id)) data.seen = [track.id, ...data.seen].slice(0, SEEN_MAX);
+    if (artist) data.disliked[artist] = (data.disliked[artist] || 0) + 1;
+    write(key, data);
+    return Boolean(artist) && data.disliked[artist] >= DISLIKES_TO_BLOCK;
+  },
+
+  // Un coup de cœur annule les « Je n'aime pas » de l'artiste.
+  forgive(track) {
+    const key = ownerKey();
+    const data = load(key);
+    const artist = norm(mainArtist(track));
+    if (!data.disliked[artist]) return;
+    delete data.disliked[artist];
+    write(key, data);
   }
 };

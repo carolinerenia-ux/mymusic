@@ -4,12 +4,15 @@ import { Store } from './store.js';
 import { Player, shuffled } from './player.js';
 import { placeVideo } from './player-view.js';
 import { Session } from './session.js';
+import { Fullscreen } from './fullscreen.js';
 import { Discover } from './discover.js';
 import { Cloud } from './cloud.js';
 import { GENRES } from './genres.js';
+import { mainArtist, norm, splitTitle } from './titles.js';
 import * as YT from './youtube-api.js';
 
-const RECO_COUNT = 10;
+const RECO_COUNT = 20;
+const FLOW_AHEAD = 6; // Mon Flow s'allonge quand il reste ce nombre de titres
 
 const $ = (id) => document.getElementById(id);
 const esc = (value) => String(value).replace(/[&<>"']/g, (c) => (
@@ -30,12 +33,15 @@ const ICON = {
 };
 
 const view = {
-  genre: null,
+  tab: 'home',
+  genre: null,     // genre ou artiste affiché : { label, query }
+  back: null,      // où revenir après une page d'artiste
   openPlaylist: null,
   pendingTrack: null,
   recommendations: [],
   recoStatus: '',
   flowBusy: false,
+  flowExtending: false,
   seeking: false,
   // query : recherche affichée ; token : ignore les réponses arrivées trop tard.
   search: { query: '', ids: [], loading: false, error: '', token: 0 }
@@ -73,6 +79,14 @@ function toggleModal(id, open) {
   $(id).classList.toggle('flex', open);
 }
 
+// Titre et artiste affichés. Rien n'est séparé tant que les vraies infos manquent.
+const labelsOf = (track) => (track.fetchedAt ? splitTitle(track) : track);
+
+function artistButton(track, artist) {
+  if (!track.fetchedAt) return `<p class="text-xs text-[#8E8CA3] min-w-0">${esc(artist)}</p>`;
+  return `<button data-action="openArtist" data-artist="${esc(mainArtist(track))}" title="Voir ses titres" class="min-w-0 py-0.5 text-left text-xs text-[#8E8CA3] break-words hover:text-white hover:underline transition">${esc(artist)}</button>`;
+}
+
 const emptyCard = (title, text) => `
   <div class="text-center py-10 px-4 rounded-2xl bg-[#16161F] border border-white/5 space-y-1.5">
     <p class="text-sm font-bold text-white">${esc(title)}</p>
@@ -83,6 +97,7 @@ const emptyCard = (title, text) => `
 function trackRow(track, context, playlistId = null) {
   const liked = Store.isLiked(track.id);
   const current = Player.currentId === track.id;
+  const { title, artist } = labelsOf(track);
   const id = esc(track.id);
   return `
     <div data-action="playTrack" data-id="${id}" data-context="${esc(context)}" class="flex items-center justify-between gap-3 p-2.5 rounded-2xl ${current ? 'bg-white/[0.09] border border-purple-500/35' : 'bg-[#16161F]/75 hover:bg-[#1F1F2C] border border-transparent'} cursor-pointer transition active:scale-[0.99]">
@@ -97,10 +112,10 @@ function trackRow(track, context, playlistId = null) {
             </div>` : ''}
         </div>
         <div class="min-w-0 flex-1">
-          <p class="text-sm font-bold ${current ? 'text-[#D49BFF]' : 'text-white'} truncate">${esc(track.title)}</p>
+          <p class="text-sm font-bold ${current ? 'text-[#D49BFF]' : 'text-white'} leading-snug break-words">${esc(title)}</p>
           <div class="flex items-center gap-1.5 mt-0.5">
             <span class="text-[10px] px-1.5 py-0.2 rounded bg-white/10 text-white/75 font-medium shrink-0">${track.duration ? formatSeconds(track.duration) : 'YouTube'}</span>
-            <p class="text-xs text-[#8E8CA3] truncate">${esc(track.artist)}</p>
+            ${artistButton(track, artist)}
           </div>
         </div>
       </div>
@@ -125,7 +140,7 @@ const trackList = (ids, context, playlistId) => Store.getTracks(ids)
 function renderHome() {
   const recent = Store.getTracks(Store.state.recentIds);
   $('recentCountLabel').textContent = plural(recent.length);
-  $('recentCarousel').innerHTML = recent.length ? recent.map((track) => `
+  $('recentCarousel').innerHTML = recent.length ? recent.map((track) => ({ track, ...labelsOf(track) })).map(({ track, title, artist }) => `
     <div data-action="playTrack" data-id="${esc(track.id)}" data-context="recent" class="w-32 shrink-0 space-y-2 cursor-pointer group">
       <div class="relative w-32 h-32 rounded-2xl overflow-hidden shadow-lg border border-white/10">
         <img src="${esc(coverOf(track))}" alt="" loading="lazy" class="w-full h-full object-cover group-hover:scale-105 transition duration-500" />
@@ -135,8 +150,8 @@ function renderHome() {
         </div>
       </div>
       <div>
-        <p class="text-xs font-bold text-white truncate">${esc(track.title)}</p>
-        <p class="text-[11px] text-[#8E8CA3] truncate">${esc(track.artist)}</p>
+        <p class="text-xs font-bold text-white leading-snug break-words">${esc(title)}</p>
+        <p class="text-[11px] text-[#8E8CA3] break-words">${esc(artist)}</p>
       </div>
     </div>`).join('')
     : '<p class="text-xs text-[#8E8CA3]">Lance un morceau pour voir ton historique ici.</p>';
@@ -183,6 +198,7 @@ function renderSearch() {
     : `Rechercher "${text}" sur YouTube`;
   $('genreGridContainer').classList.toggle('hidden', showResults);
   $('searchResultsContainer').classList.toggle('hidden', !showResults);
+  $('playResultsBtn').classList.add('hidden');
   if (!showResults) return;
 
   $('genreBackBtn').classList.toggle('hidden', !genre || Boolean(text));
@@ -199,6 +215,7 @@ function renderSearch() {
   }
   const ids = visibleSearchIds();
   $('searchResultsCount').textContent = plural(ids.length);
+  $('playResultsBtn').classList.toggle('hidden', ids.length < 2);
   list.innerHTML = ids.length ? trackList(ids, 'search')
     : submitted ? emptyCard('Aucun résultat', 'Essaie avec un autre titre ou artiste.')
       : emptyCard('Rien dans ta bibliothèque', 'Appuie sur « Rechercher » pour chercher sur YouTube.');
@@ -264,7 +281,8 @@ function renderPlaylists() {
 
 function renderAddModal() {
   const track = Store.getTrack(view.pendingTrack);
-  $('addModalTrackSubtitle').textContent = `${track.title} — ${track.artist}`;
+  const { title, artist } = labelsOf(track);
+  $('addModalTrackSubtitle').textContent = `${title} — ${artist}`;
   $('addModalPlaylistsList').innerHTML = Store.state.playlists.map((pl) => {
     const added = pl.trackIds.includes(view.pendingTrack);
     return `
@@ -283,11 +301,13 @@ function renderPlayer() {
   const id = Player.currentId;
   const track = id ? Store.getTrack(id)
     : { title: 'Choisis un titre', artist: 'Il se lira ici', cover: '', duration: 0 };
+  const { title, artist } = labelsOf(track);
+  $('fullArtistText').dataset.artist = track.fetchedAt ? mainArtist(track) : '';
 
   for (const prefix of ['mini', 'full']) {
     $(`${prefix}CoverImg`).src = coverOf(track);
-    $(`${prefix}TitleText`).textContent = track.title;
-    $(`${prefix}ArtistText`).textContent = track.artist;
+    $(`${prefix}TitleText`).textContent = title;
+    $(`${prefix}ArtistText`).textContent = artist;
     const liked = Boolean(id && Store.isLiked(id));
     const btn = $(`${prefix}HeartBtn`);
     btn.classList.toggle('text-[#FF2E93]', liked);
@@ -357,6 +377,20 @@ function listenTo(ids, startId, emptyMessage) {
   Player.start();
 }
 
+// Mon Flow continue : ajoute des titres quand la fin approche. La réserve est utilisée
+// d'abord ; de nouvelles recherches ne partent que si elle ne suffit plus.
+async function extendFlow() {
+  const almostDone = () => Player.flow && Player.queue.length - Player.index <= FLOW_AHEAD;
+  if (!almostDone() || view.flowExtending || !YT.getKey()) return;
+  const { owner } = Store;
+  view.flowExtending = true;
+  await Discover.prepare().catch(() => {}); // limite atteinte : on prend ce qui reste
+  view.flowExtending = false;
+  if (Store.owner !== owner || !almostDone()) return;
+  if (Player.extend(Discover.take(Player.nearby()))) Session.saveQueue();
+  showRecommendations();
+}
+
 function idsFor(context, id) {
   if (context === 'favorites') return Store.state.likedIds;
   if (context === 'recent') return Store.state.recentIds;
@@ -384,6 +418,20 @@ async function runSearch(query, load) {
   }
   view.search.loading = false;
   renderSearch();
+}
+
+// Titres de l'artiste, sans doublons ni longues compilations. S'il y en a trop peu
+// à son nom, on garde tous les résultats.
+function artistTracks(tracks, artist) {
+  const key = norm(artist);
+  const own = tracks.filter((t) => norm(`${splitTitle(t).artist} ${t.artist}`).includes(key));
+  const titles = new Set();
+  return (own.length >= 3 ? own : tracks).filter((t) => {
+    const title = norm(splitTitle(t).title);
+    if (t.duration < 60 || t.duration > 900 || titles.has(title)) return false;
+    titles.add(title);
+    return true;
+  });
 }
 
 function submitSearch() {
@@ -481,6 +529,13 @@ function renderAccount() {
   $('accountActions').classList.toggle('hidden', !user);
   if (!user) $('passwordForm').classList.add('hidden');
   renderStats();
+}
+
+function renderFullscreen() {
+  $('fullscreenBtn').classList.toggle('hidden', !Fullscreen.supported);
+  $('fullscreenBtn').classList.toggle('flex', Fullscreen.supported);
+  $('fullscreenLabel').textContent = Fullscreen.enabled
+    ? 'Désactiver le plein écran' : 'Activer le plein écran';
 }
 
 function renderStats() {
@@ -605,6 +660,7 @@ const actions = {
   noop() {},
 
   switchTab({ tab }) {
+    view.tab = tab;
     for (const name of ['home', 'search', 'favorites', 'playlists']) {
       $(`view-${name}`).classList.toggle('hidden', name !== tab);
     }
@@ -646,8 +702,14 @@ const actions = {
       // Compte ou titre changé pendant la préparation : on ne coupe pas l'écoute.
       if (Store.owner !== owner || Player.currentId !== before || Player.active !== wasActive) return;
     }
-    listenTo(Discover.take(), undefined, view.recoStatus || 'Pas assez de découvertes');
-    loadRecommendations();
+    const ids = Discover.take();
+    listenTo(ids, undefined, view.recoStatus || 'Pas assez de découvertes');
+    if (ids.length) {
+      Player.flow = true;
+      Session.saveQueue();
+      extendFlow(); // si le premier Flow est court
+    }
+    showRecommendations();
   },
 
   togglePlay() {
@@ -674,8 +736,24 @@ const actions = {
   },
 
   toggleLike({ id }) {
-    showToast(Store.toggleLike(id) ? 'Ajouté aux Coups de cœur' : 'Retiré des Coups de cœur');
+    const added = Store.toggleLike(id);
+    if (added) Discover.forgive(Store.getTrack(id));
+    showToast(added ? 'Ajouté aux Coups de cœur' : 'Retiré des Coups de cœur');
     renderAll();
+  },
+  dislikeCurrent() {
+    const id = Player.currentId;
+    if (!id) return;
+    if (Store.isLiked(id)) {
+      showToast('Retire d’abord ce titre de tes Coups de cœur');
+      return;
+    }
+    const track = Store.getTrack(id);
+    const blocked = Discover.dislike(track);
+    showToast(blocked ? `${mainArtist(track)} ne sera plus proposé dans ton Flow`
+      : 'Ce titre ne sera plus proposé dans ton Flow');
+    showRecommendations();
+    if (Player.active && Player.queue.length > 1) Player.next();
   },
   toggleLikeCurrent() {
     if (Player.currentId) actions.toggleLike({ id: Player.currentId });
@@ -692,13 +770,53 @@ const actions = {
       showToast('Ajoute ta clé YouTube pour voir les genres');
       return;
     }
+    view.back = null;
     view.genre = GENRES[index];
     runSearch(view.genre.query, () => YT.searchMusic(view.genre.query));
   },
   resetGenre() {
+    const { back } = view;
     view.genre = null;
-    renderSearch();
+    view.back = null;
+    if (!back) {
+      renderSearch();
+      return;
+    }
+    // Retour d'une page d'artiste : même onglet, même recherche, même playlist.
+    $('searchInput').value = back.text;
+    view.genre = back.genre;
+    view.search = { ...back.search, loading: false, token: view.search.token + 1 };
+    if (back.search.loading) view.search.query = '';
+    actions.switchTab({ tab: back.tab });
+    view.openPlaylist = back.playlist;
+    if (back.playlist) renderPlaylists();
   },
+  // Même recherche que si on tape son nom : elle est gratuite si elle date de moins de 24 h.
+  openArtist({ artist }) {
+    if (!artist) return;
+    if (!YT.getKey()) {
+      toggleModal('fullPlayerModal', false);
+      openEngine();
+      showToast('Ajoute ta clé YouTube pour voir ses titres');
+      return;
+    }
+    if (!view.genre?.artist) {
+      view.back = {
+        tab: view.tab,
+        text: $('searchInput').value,
+        genre: view.genre,
+        search: view.search,
+        playlist: view.openPlaylist
+      };
+    }
+    toggleModal('fullPlayerModal', false);
+    clearTimeout(typingTimer);
+    $('searchInput').value = '';
+    view.genre = { label: artist, query: `artiste:${artist}`, artist: true };
+    actions.switchTab({ tab: 'search' });
+    runSearch(view.genre.query, async () => artistTracks(await YT.searchMusic(artist), artist));
+  },
+  playResults() { listenTo(visibleSearchIds(), undefined, 'Aucun titre à écouter'); },
 
   openPlaylist({ id }) { view.openPlaylist = id; renderPlaylists(); },
   closePlaylist() { view.openPlaylist = null; renderPlaylists(); },
@@ -757,7 +875,14 @@ const actions = {
   openFullPlayer() { toggleModal('fullPlayerModal', true); },
   openProfile() {
     renderAccount();
+    renderFullscreen();
     toggleModal('profileCloudModal', true);
+  },
+  async toggleFullscreen() {
+    const done = await Fullscreen.toggle();
+    renderFullscreen();
+    if (!done) showToast('Ce navigateur a refusé le plein écran');
+    else showToast(Fullscreen.enabled ? 'Plein écran activé' : 'Plein écran désactivé');
   },
   togglePasswordForm() { $('passwordForm').classList.toggle('hidden'); },
   async logout() {
@@ -816,6 +941,7 @@ window.addEventListener('mm-track', (event) => {
   Store.recordRecent(event.detail);
   Session.saveQueue();
   renderAll();
+  extendFlow();
 });
 window.addEventListener('mm-player-state', renderAll);
 window.addEventListener('mm-player-time', () => {

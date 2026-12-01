@@ -47,9 +47,13 @@ function cached(key, load) {
       .filter(([, v]) => Date.now() - v.at < CACHE_TIME)
       .sort((a, b) => b[1].at - a[1].at)
       .slice(0, CACHE_MAX);
-    try {
-      localStorage.setItem(CACHE_STORAGE, JSON.stringify(Object.fromEntries(entries)));
-    } catch { /* stockage plein : on continue sans cache */ }
+    // Stockage plein : on garde moins de résultats, plutôt qu'aucun.
+    for (let size = entries.length; size > 0; size = Math.floor(size / 2)) {
+      try {
+        localStorage.setItem(CACHE_STORAGE, JSON.stringify(Object.fromEntries(entries.slice(0, size))));
+        break;
+      } catch { /* nouvel essai avec deux fois moins */ }
+    }
     return tracks;
   }).finally(() => inFlight.delete(key));
 
@@ -124,7 +128,7 @@ export async function fetchTracks(ids) {
 }
 
 export function searchMusic(query) {
-  return cached(`s3:${query.trim().toLowerCase()}`, async () => {
+  return cached(`s4:${query.trim().toLowerCase()}`, async () => {
     const data = await call('search', {
       part: 'snippet',
       type: 'video',
@@ -132,7 +136,7 @@ export function searchMusic(query) {
       videoEmbeddable: 'true', // lisible dans MyMusic
       videoSyndicated: 'true',
       regionCode: 'FR',
-      maxResults: '25',
+      maxResults: '50', // le maximum, pour la même recherche comptée
       q: query
     });
     countSearch();

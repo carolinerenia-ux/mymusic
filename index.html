@@ -309,16 +309,19 @@
 
         <!-- Filtered / Genre Results Container -->
         <div id="searchResultsContainer" class="hidden space-y-3">
-          <div class="flex items-center justify-between">
-            <div class="flex items-center gap-2">
-              <button id="genreBackBtn" data-action="resetGenre" class="hidden p-1.5 rounded-full bg-white/10 hover:bg-white/15 text-white transition" title="Retour aux genres">
+          <div class="flex items-center justify-between gap-3">
+            <div class="flex items-center gap-2 min-w-0">
+              <button id="genreBackBtn" data-action="resetGenre" class="hidden shrink-0 p-1.5 rounded-full bg-white/10 hover:bg-white/15 text-white transition" title="Retour">
                 <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
                   <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7" />
                 </svg>
               </button>
-              <h3 id="searchResultsHeading" class="text-base font-bold text-white">Résultats</h3>
+              <h3 id="searchResultsHeading" class="min-w-0 text-base font-bold text-white break-words">Résultats</h3>
             </div>
-            <span id="searchResultsCount" class="text-xs text-[#8E8CA3]">0 titre</span>
+            <div class="flex items-center gap-3 shrink-0">
+              <span id="searchResultsCount" class="text-xs text-[#8E8CA3]">0 titre</span>
+              <button id="playResultsBtn" data-action="playResults" class="hidden text-xs font-semibold text-[#A238FF] hover:text-fuchsia-400 transition">Tout écouter</button>
+            </div>
           </div>
           <div id="searchResultsList" class="space-y-2">
             <!-- Populated dynamically by JS -->
@@ -388,7 +391,7 @@
             </div>
           </div>
           <div class="min-w-0 flex-1">
-            <p id="miniTitleText" class="text-sm font-bold text-white truncate">Sélectionne un titre</p>
+            <p id="miniTitleText" class="text-sm font-bold text-white leading-tight line-clamp-2 break-words">Sélectionne un titre</p>
             <p id="miniArtistText" class="text-xs text-[#8E8CA3] truncate">MyMusic</p>
           </div>
         </div>
@@ -450,12 +453,17 @@
       <div class="relative z-10 px-6 pb-8 pt-4 space-y-5">
         <div class="flex items-center justify-between gap-4">
           <div class="min-w-0 flex-1">
-            <h2 id="fullTitleText" class="text-2xl font-extrabold text-white truncate">Titre du morceau</h2>
-            <p id="fullArtistText" class="text-sm text-white/70 truncate mt-0.5">Artiste</p>
+            <h2 id="fullTitleText" class="text-2xl font-extrabold text-white leading-tight break-words">Titre du morceau</h2>
+            <button id="fullArtistText" data-action="openArtist" title="Voir ses titres" class="block max-w-full py-1 text-left text-sm text-white/70 break-words hover:text-white hover:underline transition">Artiste</button>
           </div>
+          <div class="flex items-center gap-2 shrink-0">
+          <button id="dislikeBtn" data-action="dislikeCurrent" title="Je n'aime pas : ne plus proposer" class="p-3 rounded-full bg-white/[0.08] hover:bg-white/[0.15] text-white/70 hover:text-white active:scale-90 transition">
+            <svg class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M10 14H5.236a2 2 0 01-1.789-2.894l3.5-7A2 2 0 018.736 3h4.018a2 2 0 01.485.06l3.76.94m-7 10v5a2 2 0 002 2h.096c.5 0 .905-.405.905-.904 0-.715.211-1.413.608-2.008L17 13V4m-7 10h2m5-10h2a2 2 0 012 2v6a2 2 0 01-2 2h-2.5" /></svg>
+          </button>
           <button id="fullHeartBtn" data-action="toggleLikeCurrent" class="p-3 rounded-full bg-white/[0.08] hover:bg-white/[0.15] text-white active:scale-90 transition">
             <svg class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z" /></svg>
           </button>
+          </div>
         </div>
         <div class="space-y-1.5">
           <input id="fullScrubber" type="range" min="0" max="100" value="0" class="scrubber" />
@@ -537,6 +545,14 @@
             <p class="text-[10px] text-[#8E8CA3] mt-0.5">Récents</p>
           </div>
         </div>
+
+        <!-- Plein écran (caché si le navigateur ne le permet pas) -->
+        <button id="fullscreenBtn" data-action="toggleFullscreen" class="hidden w-full py-2.5 px-3 rounded-xl bg-white/[0.08] hover:bg-white/[0.14] border border-white/10 text-xs font-semibold text-white flex items-center justify-center gap-1.5 transition">
+          <svg class="w-4 h-4 text-[#A238FF]" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4" />
+          </svg>
+          <span id="fullscreenLabel">Activer le plein écran</span>
+        </button>
 
         <!-- JSON Backup Export / Import -->
         <div class="space-y-2">

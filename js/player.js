@@ -4,6 +4,7 @@
 
 const API_URL = 'https://www.youtube.com/iframe_api';
 const API_TIMEOUT = 10000;
+const KEEP_PLAYED = 10; // titres déjà écoutés gardés quand la file s'allonge
 const ENDED = 0;
 const PLAYING = 1;
 const PAUSED = 2;
@@ -58,6 +59,7 @@ export const Player = {
   index: 0,
   shuffle: false,
   repeat: false,
+  flow: false,      // Mon Flow : la file s'allonge pendant l'écoute
   active: false,    // la vidéo est affichée
   playing: false,
   time: 0,
@@ -76,15 +78,33 @@ export const Player = {
   // ---------------------------------------------------------------- File
   setQueue(ids, startId = ids[0]) {
     this.resume = null;
+    this.flow = false;
     this.source = [...new Set(ids)];
     this.arrange(this.source.includes(startId) ? startId : this.source[0]);
     if (!this.active) this.resetTime();
   },
 
   // Remet la dernière écoute en place, sans lancer la lecture (session.js).
-  restore({ source, queue, index, shuffle, repeat, time, duration }) {
-    Object.assign(this, { source, queue, index, shuffle, repeat, time, duration });
+  restore({ source, queue, index, shuffle, repeat, flow, time, duration }) {
+    Object.assign(this, { source, queue, index, shuffle, repeat, flow, time, duration });
     this.resume = { id: this.currentId, time };
+  },
+
+  // Derniers titres écoutés, titre en cours et suite de la file.
+  nearby() {
+    return this.queue.slice(Math.max(0, this.index - KEEP_PLAYED));
+  },
+
+  // Ajoute des titres à la fin sans couper la lecture. Renvoie le nombre ajouté.
+  extend(ids) {
+    const current = this.currentId;
+    const kept = this.nearby();
+    const fresh = [...new Set(ids)].filter((id) => !kept.includes(id));
+    if (!fresh.length) return 0;
+    this.queue = [...kept, ...fresh];
+    this.source = [...this.queue];
+    this.index = Math.max(0, this.queue.indexOf(current));
+    return fresh.length;
   },
 
   arrange(currentId) {

@@ -36,8 +36,8 @@ export const Session = {
   // Les infos des titres aussi : certains (découvertes) ne sont pas dans la bibliothèque.
   saveQueue() {
     if (!canSave()) return;
-    const { source, queue, shuffle, repeat } = Player;
-    write(queueName(), { source, queue, shuffle, repeat, tracks: Store.getTracks(queue) });
+    const { source, queue, shuffle, repeat, flow } = Player;
+    write(queueName(), { source, queue, shuffle, repeat, flow, tracks: Store.getTracks(queue) });
     this.savePosition();
   },
 
@@ -74,6 +74,7 @@ export const Session = {
       index,
       shuffle: saved.shuffle === true,
       repeat: saved.repeat === true,
+      flow: saved.flow === true,
       time: duration && time > duration - 5 ? 0 : time, // chanson finie : on repart du début
       duration
     });

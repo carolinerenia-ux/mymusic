@@ -13,6 +13,8 @@
 ## Phase 2 : Recherche et bibliothèque (code terminé)
 - [x] Code séparé en modules dans `js/`.
 - [x] Recherche et 36 genres musicaux (`js/genres.js`) avec l'API YouTube, résultats gardés 24 h.
+- [x] Titre affiché en entier dans les listes, avec l'artiste en dessous.
+- [x] Pages d'artistes : 1 recherche, ou 0 si elle date de moins de 24 h sur le même appareil.
 - [x] Ajout d'un titre avec son lien YouTube, sans clé.
 - [x] Favoris, playlists, historique et sauvegarde.
 - [x] Lecture dans MyMusic : pause, avance, précédent, suivant, aléatoire, répétition et enchaînement automatique.
@@ -24,7 +26,9 @@
 - [ ] Tester la recherche avec une vraie clé YouTube.
 
 ## Phase 3 : Mon Flow (code terminé)
-- [x] 20 titres : 30 % de coups de cœur et 70 % de découvertes. Avec moins de 6 coups de cœur, davantage de découvertes.
+- [x] 30 titres à la fois : 30 % de coups de cœur et 70 % de découvertes. Avec moins de 9 coups de cœur, davantage de découvertes.
+- [x] Le Flow s'allonge pendant l'écoute, avec des artistes plus variés.
+- [x] Bouton « Je n'aime pas » : écarte le titre, puis l'artiste au bout de 2 fois.
 - [x] Artistes similaires avec Wikidata et ListenBrainz, gratuits et sans compte.
 - [x] Titres de la bibliothèque et découvertes déjà proposées sur l'appareil écartés.
 - [x] Réserve de découvertes pour économiser les recherches YouTube.
@@ -46,13 +50,15 @@
 
 ## Phase 5 : Mise en ligne et téléphones (à faire)
 - [x] Icône qui s'ouvre comme un raccourci vers le navigateur.
+- [x] Plein écran facultatif, sans installation (non disponible sur iPhone).
+- [ ] Tester le plein écran dans Brave sur Android, avec la lecture en arrière-plan.
 - [x] Publié sur GitHub Pages : https://carolinerenia-ux.github.io/mymusic/
 - [ ] Créer la clé YouTube, limitée à l'adresse du site et à YouTube Data API v3.
 - [ ] Se connecter sur chaque appareil, et ajouter la clé YouTube une seule fois par compte.
 - [ ] Tester sur iPhone et Android : raccourci vers Brave, lecture dans MyMusic, enchaînement des titres et écran verrouillé.
 
 ## À savoir
-- Le quota par défaut est de 100 recherches YouTube par jour pour les deux comptes. Ouvrir un Flow déjà prêt n'utilise pas de recherche ; remplir la réserve en utilise jusqu'à 4.
+- Le quota par défaut est de 100 recherches YouTube par jour pour les deux comptes. Ouvrir un Flow déjà prêt n'utilise pas de recherche ; remplir la réserve en utilise jusqu'à 8 (32 par jour et par appareil au maximum).
 - Un projet Supabase gratuit est mis en pause après une semaine sans activité. La bibliothèque reste alors utilisable sur les appareils où elle est déjà enregistrée, et se synchronise de nouveau quand le projet est relancé.
 - YouTube peut bloquer la lecture d'un titre dans MyMusic, surtout les versions « Artiste - Topic ». Les clips officiels marchent mieux.
 - Ne jamais publier la clé secrète Supabase, la clé YouTube, un mot de passe ou une sauvegarde.
