@@ -1,7 +1,7 @@
 // Garde une copie des fichiers de MyMusic. Les demandes vers d'autres sites
 // (YouTube, pochettes...) ne passent jamais par ce cache.
 
-const CACHE = 'mymusic-v9';
+const CACHE = 'mymusic-v10';
 const FILES = [
   './',
   'manifest.json',
@@ -11,6 +11,7 @@ const FILES = [
   'js/store.js',
   'js/key-store.js',
   'js/player.js',
+  'js/session.js',
   'js/player-view.js',
   'js/youtube-api.js',
   'js/library.js',

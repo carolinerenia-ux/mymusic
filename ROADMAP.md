@@ -16,6 +16,8 @@
 - [x] Ajout d'un titre avec son lien YouTube, sans clé.
 - [x] Favoris, playlists, historique et sauvegarde.
 - [x] Lecture dans MyMusic : pause, avance, précédent, suivant, aléatoire, répétition et enchaînement automatique.
+- [x] Confirmation avant de recharger ou quitter la page pendant la lecture (le raccourci Android recharge l'onglet).
+- [x] Reprise après un rechargement : même chanson, même moment et même file, en touchant ▶.
 - [x] Vidéo toujours visible : à la place de la pochette dans le grand lecteur, en petit pendant la navigation.
 - [x] Versions « Artiste - Topic », souvent bloquées, retirées des recherches ; titres bloqués passés automatiquement.
 - [ ] Vérifier le pays utilisé pour les recherches (`regionCode`, France pour l'instant).
@@ -37,7 +39,8 @@
 - [x] Tests avec un faux serveur local.
 - [x] Créer le projet Supabase et exécuter `supabase/schema.sql`.
 - [x] Fermer les inscriptions.
-- [ ] Vérifier que les deux comptes peuvent se connecter.
+- [x] Vérifier que les deux comptes peuvent se connecter.
+- [ ] Vérifier la synchronisation entre deux appareils.
 - [x] Remplir `js/config.js` avec l'adresse du projet et la clé « publishable ».
 - [ ] Vérifier sur le vrai projet que chaque compte ne voit que sa bibliothèque.
 

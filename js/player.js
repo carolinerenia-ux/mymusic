@@ -14,6 +14,7 @@ let widget = null;
 let ready = false;
 let wanted = null;   // titre demandé ; null si la vidéo est fermée
 let loaded = null;   // titre chargé dans le lecteur YouTube
+let startAt = 0;     // position de départ du titre demandé, en secondes
 let failures = 0;
 let ticker;
 
@@ -61,6 +62,7 @@ export const Player = {
   playing: false,
   time: 0,
   duration: 0,
+  resume: null,     // { id, time } : position à reprendre au prochain appui sur lecture
 
   // Charge le lecteur à l'avance pour qu'il démarre plus vite au premier appui.
   preload() {
@@ -73,9 +75,16 @@ export const Player = {
 
   // ---------------------------------------------------------------- File
   setQueue(ids, startId = ids[0]) {
+    this.resume = null;
     this.source = [...new Set(ids)];
     this.arrange(this.source.includes(startId) ? startId : this.source[0]);
     if (!this.active) this.resetTime();
+  },
+
+  // Remet la dernière écoute en place, sans lancer la lecture (session.js).
+  restore({ source, queue, index, shuffle, repeat, time, duration }) {
+    Object.assign(this, { source, queue, index, shuffle, repeat, time, duration });
+    this.resume = { id: this.currentId, time };
   },
 
   arrange(currentId) {
@@ -101,7 +110,10 @@ export const Player = {
     if (!id) return;
     wanted = id;
     this.active = true;
+    startAt = this.resume?.id === id ? this.resume.time : 0;
+    this.resume = null;
     this.resetTime();
+    this.time = startAt;
     this.setPlaying(false);
     emit('mm-track', id); // affiche la vidéo avant de lancer la lecture
     if (ready) this.load();
@@ -110,7 +122,7 @@ export const Player = {
 
   load() {
     loaded = wanted;
-    widget.loadVideoById(wanted);
+    widget.loadVideoById({ videoId: wanted, startSeconds: startAt });
   },
 
   async create() {
@@ -128,7 +140,14 @@ export const Player = {
       width: '100%',
       height: '100%',
       videoId: wanted,
-      playerVars: { autoplay: 1, playsinline: 1, rel: 0, hl: 'fr', origin: window.location.origin },
+      playerVars: {
+        autoplay: 1,
+        playsinline: 1,
+        rel: 0,
+        hl: 'fr',
+        start: Math.floor(startAt),
+        origin: window.location.origin
+      },
       events: {
         onReady: () => {
           ready = true;

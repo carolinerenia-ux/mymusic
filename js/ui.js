@@ -3,6 +3,7 @@
 import { Store } from './store.js';
 import { Player, shuffled } from './player.js';
 import { placeVideo } from './player-view.js';
+import { Session } from './session.js';
 import { Discover } from './discover.js';
 import { Cloud } from './cloud.js';
 import { GENRES } from './genres.js';
@@ -521,9 +522,17 @@ function onOwnerChanged() {
   toggleModal('addToPlaylistModal', false);
   toggleModal('createPlaylistModal', false);
   Player.close();
-  Player.setQueue(Store.state.recentIds);
+  Session.changeOwner();
+  restoreQueue();
   renderConnection();
   onLibraryUpdated();
+}
+
+// Reprend la dernière écoute, sinon prépare les écoutes récentes.
+function restoreQueue() {
+  const session = Session.restore();
+  if (!session) Player.setQueue(Store.state.recentIds);
+  return session;
 }
 
 // Clé reçue du compte, ajoutée ou supprimée.
@@ -647,14 +656,19 @@ const actions = {
   },
   nextTrack() { Player.next(); },
   prevTrack() { Player.previous(); },
-  closeVideo() { Player.close(); },
+  closeVideo() {
+    Player.close();
+    Session.clear();
+  },
   toggleShuffle() {
     Player.toggleShuffle();
+    Session.saveQueue();
     renderPlayer();
     showToast(Player.shuffle ? 'Lecture aléatoire activée' : 'Lecture aléatoire désactivée');
   },
   toggleRepeat() {
     Player.repeat = !Player.repeat;
+    Session.saveQueue();
     renderPlayer();
     showToast(Player.repeat ? 'Répétition activée' : 'Répétition désactivée');
   },
@@ -800,6 +814,7 @@ window.addEventListener('mm-track', (event) => {
   view.seeking = false;
   placeVideo();
   Store.recordRecent(event.detail);
+  Session.saveQueue();
   renderAll();
 });
 window.addEventListener('mm-player-state', renderAll);
@@ -853,11 +868,12 @@ window.addEventListener('mm-storage-error', () => showToast('Stockage plein : mo
 
 const hour = new Date().getHours();
 $('greetingTitle').textContent = hour >= 18 || hour < 5 ? 'Bonsoir' : 'Bonjour';
-Player.setQueue(Store.state.recentIds);
+const lastSession = restoreQueue();
 renderGenres();
 renderConnection();
 renderAll();
 renderAccount();
+if (lastSession?.recent) showToast('Touche ▶ pour reprendre ta musique');
 refreshSavedTracks().finally(loadRecommendations);
 Cloud.start();
 Player.preload();
