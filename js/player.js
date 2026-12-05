@@ -4,6 +4,7 @@
 
 const API_URL = 'https://www.youtube.com/iframe_api';
 const API_TIMEOUT = 10000;
+const SLOW_TIME = 8000;  // au-delà, on prévient que le titre tarde à démarrer
 const KEEP_PLAYED = 10; // titres déjà écoutés gardés quand la file s'allonge
 const ENDED = 0;
 const PLAYING = 1;
@@ -18,6 +19,7 @@ let loaded = null;   // titre chargé dans le lecteur YouTube
 let startAt = 0;     // position de départ du titre demandé, en secondes
 let failures = 0;
 let ticker;
+let slowTimer;
 
 const emit = (name, detail) => window.dispatchEvent(new CustomEvent(name, { detail }));
 
@@ -62,6 +64,7 @@ export const Player = {
   flow: false,      // Mon Flow : la file s'allonge pendant l'écoute
   active: false,    // la vidéo est affichée
   playing: false,
+  loading: false,   // titre demandé, pas encore lancé
   time: 0,
   duration: 0,
   resume: null,     // { id, time } : position à reprendre au prochain appui sur lecture
@@ -135,6 +138,7 @@ export const Player = {
     this.resetTime();
     this.time = startAt;
     this.setPlaying(false);
+    this.setLoading(true);
     emit('mm-track', id); // affiche la vidéo avant de lancer la lecture
     if (ready) this.load();
     else if (!widget) this.create();
@@ -179,6 +183,7 @@ export const Player = {
         onError: ({ data }) => this.onError(data),
         onAutoplayBlocked: () => {
           this.setPlaying(false);
+          this.setLoading(false);
           emit('mm-player-message', 'Touche la vidéo pour lancer la lecture');
         }
       }
@@ -193,9 +198,11 @@ export const Player = {
     if (wanted !== loaded) return; // un autre titre est en cours de chargement
     if (state === PLAYING) {
       failures = 0;
+      this.setLoading(false);
       this.setPlaying(true);
       this.tick();
     } else if (state === PAUSED) {
+      this.setLoading(false);
       this.setPlaying(false);
       this.tick();
     } else if (state === ENDED && this.playing) {
@@ -218,6 +225,7 @@ export const Player = {
   onError(code) {
     if (!wanted) return;
     this.setPlaying(false);
+    this.setLoading(false);
     if (code === 153) {
       emit('mm-player-message', 'YouTube refuse la lecture depuis cette adresse');
       return;
@@ -238,6 +246,20 @@ export const Player = {
     if (playing) ticker = setInterval(() => this.tick(), 500);
     if (this.playing === playing) return;
     this.playing = playing;
+    emit('mm-player-state');
+  },
+
+  // Pendant le chargement : roue sur le titre et les boutons lecture.
+  // Après SLOW_TIME sans démarrer, un message explique quoi faire.
+  setLoading(loading) {
+    clearTimeout(slowTimer);
+    if (loading) {
+      slowTimer = setTimeout(() => {
+        if (this.loading) emit('mm-player-message', 'Le titre tarde à démarrer : vérifie ta connexion, ou touche la vidéo');
+      }, SLOW_TIME);
+    }
+    if (this.loading === loading) return;
+    this.loading = loading;
     emit('mm-player-state');
   },
 
@@ -286,6 +308,7 @@ export const Player = {
     this.resetTime();
     if (ready) widget.stopVideo();
     this.setPlaying(false);
+    this.setLoading(false);
     emit('mm-player-closed');
   }
 };
