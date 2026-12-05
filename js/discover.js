@@ -21,6 +21,9 @@ const POOL_MAX = 600;
 const USED_MAX = 80;          // artistes utilisés récemment, à éviter
 const DISLIKES_TO_BLOCK = 2;  // « Je n'aime pas » avant d'écarter un artiste
 const SEEN_MAX = 2000;
+const PER_ARTIST = 6;         // titres gardés par artiste dans la réserve, pour changer d'artistes plus souvent
+const SONGS_MAX = 1000;       // morceaux déjà proposés, toutes versions confondues (clip, audio, paroles...)
+const LIKED_USED_MAX = 300;   // coups de cœur déjà repris dans le Flow, du plus récent au plus ancien
 const DAY = 24 * 60 * 60 * 1000;
 const POOL_TIME = 7 * DAY;
 const SIMILAR_TIME = 30 * DAY;
@@ -44,14 +47,30 @@ function write(key, value) {
   } catch { /* stockage plein : la réserve sera recréée */ }
 }
 
-// seen = découvertes déjà proposées ; pool = réserve ; usage = recherches du jour ;
-// used = artistes déjà utilisés ; disliked = nombre de « Je n'aime pas » par artiste.
+// Garde au plus PER_ARTIST titres par artiste (les premiers de la liste).
+function capPerArtist(tracks) {
+  const count = {};
+  return tracks.filter((t) => (count[t.group] = (count[t.group] || 0) + 1) <= PER_ARTIST);
+}
+
+// Morceau reconnu dans toutes ses versions : "artiste|titre".
+function songEntry(t) {
+  const artist = norm(mainArtist(t));
+  const song = songKey(t);
+  return artist.length >= 2 && song.length >= 2 ? `${artist}|${song}` : null;
+}
+
+// seen = découvertes déjà proposées ; songs = leurs morceaux ; pool = réserve ;
+// usage = recherches du jour ; used = artistes déjà utilisés ;
+// likedUsed = coups de cœur déjà repris ; disliked = « Je n'aime pas » par artiste.
 function load(key = ownerKey()) {
   const saved = read(key, {});
   const list = (value) => (Array.isArray(value) ? value : []);
   return {
     seen: list(saved.seen),
-    pool: list(saved.pool),
+    songs: list(saved.songs),
+    likedUsed: list(saved.likedUsed),
+    pool: capPerArtist(list(saved.pool)),
     used: list(saved.used),
     disliked: saved.disliked && typeof saved.disliked === 'object' ? saved.disliked : {},
     filledAt: Number(saved.filledAt) || 0,
@@ -62,10 +81,11 @@ function load(key = ownerKey()) {
 const isBlocked = (data, artist) => (data.disliked[norm(artist)] || 0) >= DISLIKES_TO_BLOCK;
 
 // Reconnaît un titre déjà présent dans une liste, même dans une autre version
-// (clip, audio, paroles...). add() complète la liste.
-function songMatcher(tracks) {
+// (clip, audio, paroles...). heard = morceaux "artiste|titre" déjà proposés.
+// add() complète la liste.
+function songMatcher(tracks, heard = []) {
   const ids = new Set();
-  const songs = [];
+  const songs = heard.map((key) => key.split('|')).map(([artist, song]) => ({ artist, song }));
   const add = (t) => {
     ids.add(t.id);
     const entry = { song: songKey(t), artist: norm(mainArtist(t)) };
@@ -88,7 +108,7 @@ function available(data) {
   const source = Store.state.likedIds.length ? 'similar' : 'trending';
   const saved = new Set(Store.savedIds());
   const seen = new Set(data.seen);
-  const known = songMatcher(Store.savedTracks());
+  const known = songMatcher(Store.savedTracks(), data.songs);
   return data.pool.filter((t) => t.source === source
     && Date.now() - t.fetchedAt < POOL_TIME
     && !saved.has(t.id) && !seen.has(t.id)
@@ -237,11 +257,16 @@ async function fill(key) {
   const data = load(key);
   const pool = available(data);
   const inPool = songMatcher(pool);
+  const perArtist = {};
+  pool.forEach((t) => { perArtist[t.group] = (perArtist[t.group] || 0) + 1; });
   // Mélange les artistes avant la limite, pour qu'aucun ne prenne toute la place.
   for (const track of pickVaried(found, found.length)) {
     if (pool.length >= POOL_MAX) break;
     // Écarte les extraits très courts et les longues compilations.
     if (track.duration < 60 || track.duration > 600 || inPool.has(track)) continue;
+    // Peu de titres par artiste : la réserve se vide plus vite et se remplit avec d'autres artistes.
+    if ((perArtist[track.group] || 0) >= PER_ARTIST) continue;
+    perArtist[track.group] = (perArtist[track.group] || 0) + 1;
     inPool.add(track);
     pool.push(track);
   }
@@ -252,6 +277,19 @@ async function fill(key) {
     filledAt: error ? data.filledAt : Date.now()
   });
   if (error && !pool.length) throw error;
+}
+
+// Coups de cœur à reprendre : d'abord ceux pas encore entendus dans le Flow,
+// puis ceux entendus il y a le plus longtemps. Note ceux choisis.
+function pickLiked(data, nearby, count) {
+  const order = new Map(data.likedUsed.map((id, i) => [id, i]));
+  const never = data.likedUsed.length + 1;
+  const picked = shuffled(Store.state.likedIds.filter((id) => !nearby.includes(id)))
+    .sort((a, b) => (order.get(b) ?? never) - (order.get(a) ?? never))
+    .slice(0, count);
+  data.likedUsed = [...picked, ...data.likedUsed.filter((id) => !picked.includes(id))]
+    .slice(0, LIKED_USED_MAX);
+  return picked;
 }
 
 const filling = new Map();
@@ -295,17 +333,28 @@ export const Discover = {
     if (!fresh.length) return [];
     // S'il manque des découvertes, on garde la proportion 30 / 70.
     const likedCount = Math.min(FLOW_LIKED, Math.round((fresh.length * FLOW_LIKED) / FLOW_NEW));
-    const liked = shuffled(Store.state.likedIds.filter((id) => !nearby.includes(id)))
-      .slice(0, likedCount);
+    const liked = pickLiked(data, nearby, likedCount);
     const ids = fresh.map((t) => t.id);
     const used = new Set(ids);
+    const heard = fresh.map(songEntry).filter(Boolean);
     write(key, {
       ...data,
       seen: [...ids, ...data.seen].slice(0, SEEN_MAX),
+      songs: [...new Set([...heard, ...data.songs])].slice(0, SONGS_MAX),
       pool: data.pool.filter((t) => !used.has(t.id))
     });
     Store.remember(fresh);
     return shuffled([...liked, ...ids]);
+  },
+
+  // Plus de découvertes (limite du jour) : la suite avec les coups de cœur,
+  // les moins entendus d'abord, pour que la musique continue.
+  takeLiked(nearby = []) {
+    const key = ownerKey();
+    const data = load(key);
+    const ids = pickLiked(data, nearby, FLOW_SIZE);
+    write(key, data);
+    return ids;
   },
 
   // « Je n'aime pas » : le titre n'est plus proposé, ni l'artiste au bout de 2 fois.
@@ -315,6 +364,8 @@ export const Discover = {
     const data = load(key);
     const artist = norm(mainArtist(track));
     if (!data.seen.includes(track.id)) data.seen = [track.id, ...data.seen].slice(0, SEEN_MAX);
+    const song = songEntry(track);
+    if (song && !data.songs.includes(song)) data.songs = [song, ...data.songs].slice(0, SONGS_MAX);
     if (artist) data.disliked[artist] = (data.disliked[artist] || 0) + 1;
     write(key, data);
     return Boolean(artist) && data.disliked[artist] >= DISLIKES_TO_BLOCK;

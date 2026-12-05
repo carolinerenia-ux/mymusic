@@ -29,8 +29,27 @@ const ICON = {
   more: '<path stroke-linecap="round" stroke-linejoin="round" d="M12 5v.01M12 12v.01M12 19v.01M12 6a1 1 0 110-2 1 1 0 010 2zm0 7a1 1 0 110-2 1 1 0 010 2zm0 7a1 1 0 110-2 1 1 0 010 2z" />',
   back: '<path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7" />',
   play: '<path d="M8 5v14l11-7z"/>',
-  pause: '<path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/>'
+  pause: '<path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/>',
+  spinner: '<circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-dasharray="40 100"/>'
 };
+
+// État d'un titre dans le lecteur : 'loading', 'playing', 'paused' ou '' (pas le titre en cours).
+function playState(id) {
+  if (Player.currentId !== id || !Player.active) return '';
+  return Player.loading ? 'loading' : Player.playing ? 'playing' : 'paused';
+}
+
+// Icône lecture, pause ou roue de chargement.
+function stateIcon(state, size) {
+  if (state === 'loading') return `<svg class="${size} animate-spin" viewBox="0 0 24 24">${ICON.spinner}</svg>`;
+  if (state === 'playing') return `<svg class="${size} fill-current" viewBox="0 0 24 24">${ICON.pause}</svg>`;
+  return `<svg class="${size} fill-current ml-0.5" viewBox="0 0 24 24">${ICON.play}</svg>`;
+}
+
+const spinnerOverlay = (size) => `
+  <div class="absolute inset-0 bg-black/55 flex items-center justify-center text-white">
+    <svg class="${size} animate-spin" viewBox="0 0 24 24">${ICON.spinner}</svg>
+  </div>`;
 
 const view = {
   tab: 'home',
@@ -97,6 +116,7 @@ const emptyCard = (title, text) => `
 function trackRow(track, context, playlistId = null) {
   const liked = Store.isLiked(track.id);
   const current = Player.currentId === track.id;
+  const state = playState(track.id);
   const { title, artist } = labelsOf(track);
   const id = esc(track.id);
   return `
@@ -104,6 +124,7 @@ function trackRow(track, context, playlistId = null) {
       <div class="flex items-center gap-3 min-w-0 flex-1">
         <div class="relative w-12 h-12 rounded-xl overflow-hidden shrink-0 shadow-md">
           <img src="${esc(coverOf(track))}" alt="" loading="lazy" class="w-full h-full object-cover" />
+          ${state === 'loading' ? spinnerOverlay('w-6 h-6') : ''}
           ${current && Player.playing ? `
             <div class="absolute inset-0 bg-black/55 flex items-end justify-center gap-1 pb-2.5">
               <span class="w-1 bg-[#FF2E93] rounded-full eq-1"></span>
@@ -130,6 +151,9 @@ function trackRow(track, context, playlistId = null) {
           <button data-action="openAddToPlaylist" data-id="${id}" class="p-2 rounded-full text-white/50 hover:text-white transition active:scale-90" title="Ajouter à une playlist">
             <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">${ICON.more}</svg>
           </button>`}
+        <button data-action="rowPlay" data-id="${id}" data-context="${esc(context)}" class="ml-0.5 w-9 h-9 rounded-full ${state ? 'bg-gradient-to-r from-[#A238FF] to-[#FF2E93]' : 'bg-[#A238FF]'} text-white flex items-center justify-center shadow-md hover:scale-105 transition active:scale-90" title="${state === 'playing' ? 'Pause' : 'Écouter'}">
+          ${stateIcon(state, 'w-4 h-4')}
+        </button>
       </div>
     </div>`;
 }
@@ -140,13 +164,14 @@ const trackList = (ids, context, playlistId) => Store.getTracks(ids)
 function renderHome() {
   const recent = Store.getTracks(Store.state.recentIds);
   $('recentCountLabel').textContent = plural(recent.length);
-  $('recentCarousel').innerHTML = recent.length ? recent.map((track) => ({ track, ...labelsOf(track) })).map(({ track, title, artist }) => `
+  $('recentCarousel').innerHTML = recent.length ? recent.map((track) => ({ track, state: playState(track.id), ...labelsOf(track) })).map(({ track, state, title, artist }) => `
     <div data-action="playTrack" data-id="${esc(track.id)}" data-context="recent" class="w-32 shrink-0 space-y-2 cursor-pointer group">
       <div class="relative w-32 h-32 rounded-2xl overflow-hidden shadow-lg border border-white/10">
         <img src="${esc(coverOf(track))}" alt="" loading="lazy" class="w-full h-full object-cover group-hover:scale-105 transition duration-500" />
         <div class="absolute inset-0 bg-gradient-to-t from-black/70 via-transparent to-transparent"></div>
+        ${state === 'loading' ? spinnerOverlay('w-8 h-8') : ''}
         <div class="absolute bottom-2 right-2 w-8 h-8 rounded-full bg-[#A238FF] text-white flex items-center justify-center shadow-md opacity-95 group-hover:scale-110 transition">
-          <svg class="w-3.5 h-3.5 fill-current ml-0.5" viewBox="0 0 24 24">${ICON.play}</svg>
+          ${stateIcon(state, 'w-3.5 h-3.5')}
         </div>
       </div>
       <div>
@@ -319,9 +344,12 @@ function renderPlayer() {
     $(`${name}ToggleBtn`).classList.toggle('text-[#A238FF]', on);
     $(`${name}ToggleBtn`).classList.toggle('text-white/60', !on);
   }
+  const loading = Player.active && Player.loading;
   for (const prefix of ['mini', 'full']) {
-    $(`${prefix}PlayPauseIcon`).innerHTML = Player.playing ? ICON.pause : ICON.play;
-    $(`${prefix}PlayPauseIcon`).classList.toggle('ml-0.5', !Player.playing);
+    const icon = $(`${prefix}PlayPauseIcon`);
+    icon.innerHTML = loading ? ICON.spinner : Player.playing ? ICON.pause : ICON.play;
+    icon.classList.toggle('ml-0.5', !loading && !Player.playing);
+    icon.classList.toggle('animate-spin', loading);
   }
   $('miniEqualizer').classList.toggle('hidden', !Player.playing);
   renderTime();
@@ -388,6 +416,10 @@ async function extendFlow() {
   view.flowExtending = false;
   if (Store.owner !== owner || !almostDone()) return;
   if (Player.extend(Discover.take(Player.nearby()))) Session.saveQueue();
+  else if (Player.extend(Discover.takeLiked(Player.nearby()))) {
+    Session.saveQueue();
+    showToast('Plus de découvertes pour l’instant : ton Flow continue avec tes coups de cœur');
+  }
   showRecommendations();
 }
 
@@ -674,6 +706,11 @@ const actions = {
   },
 
   playTrack({ id, context }) { listenTo(idsFor(context, id), id); },
+  // Bouton ▶ d'une ligne : met en pause ou relance le titre en cours, sinon lance ce titre.
+  rowPlay({ id, context }) {
+    if (playState(id)) Player.toggle();
+    else actions.playTrack({ id, context });
+  },
   playRecommendations() {
     listenTo(view.recommendations, undefined, 'Pas encore de recommandations');
   },
