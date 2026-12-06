@@ -8,7 +8,7 @@ import { Fullscreen } from './fullscreen.js';
 import { Discover } from './discover.js';
 import { Cloud } from './cloud.js';
 import { GENRES } from './genres.js';
-import { mainArtist, norm, splitTitle } from './titles.js';
+import { cleanChannel, mainArtist, norm, splitTitle } from './titles.js';
 import * as YT from './youtube-api.js';
 
 const RECO_COUNT = 20;
@@ -63,7 +63,8 @@ const view = {
   flowExtending: false,
   seeking: false,
   // query : recherche affichée ; token : ignore les réponses arrivées trop tard.
-  search: { query: '', ids: [], loading: false, error: '', token: 0 }
+  // more : { text, music } pour « Plus de résultats » ; next : page suivante YouTube.
+  search: { query: '', ids: [], loading: false, error: '', token: 0, more: null, next: '', moreLoading: false }
 };
 
 // ---------------------------------------------------------------- Outils
@@ -241,7 +242,11 @@ function renderSearch() {
   const ids = visibleSearchIds();
   $('searchResultsCount').textContent = plural(ids.length);
   $('playResultsBtn').classList.toggle('hidden', ids.length < 2);
-  list.innerHTML = ids.length ? trackList(ids, 'search')
+  const moreButton = submitted && search.next && search.more ? `
+    <button data-action="loadMore" ${search.moreLoading ? 'disabled' : ''} class="w-full mt-1 py-3 rounded-2xl bg-white/[0.08] hover:bg-white/[0.14] border border-white/10 text-xs font-bold text-white transition">
+      ${search.moreLoading ? 'Chargement…' : 'Plus de résultats <span class="font-medium text-white/55">(1 recherche)</span>'}
+    </button>` : '';
+  list.innerHTML = ids.length ? trackList(ids, 'search') + moreButton
     : submitted ? emptyCard('Aucun résultat', 'Essaie avec un autre titre ou artiste.')
       : emptyCard('Rien dans ta bibliothèque', 'Appuie sur « Rechercher » pour chercher sur YouTube.');
 }
@@ -435,13 +440,16 @@ function idsFor(context, id) {
 }
 
 // ---------------------------------------------------------------- YouTube
+// load() renvoie des titres, ou { tracks, next, more } si on peut en demander d'autres.
 async function runSearch(query, load) {
   const token = ++view.search.token;
-  view.search = { query, ids: [], loading: true, error: '', token };
+  view.search = { query, ids: [], loading: true, error: '', token, more: null, next: '', moreLoading: false };
   renderSearch();
   try {
-    const tracks = await load();
+    const result = await load();
     if (view.search.token !== token) return;
+    const tracks = Array.isArray(result) ? result : result.tracks;
+    if (!Array.isArray(result)) Object.assign(view.search, { next: result.next, more: result.more });
     Store.remember(tracks);
     view.search.ids = tracks.map((t) => t.id);
   } catch (err) {
@@ -466,6 +474,62 @@ function artistTracks(tracks, artist) {
   });
 }
 
+// Chaînes officielles de l'artiste parmi les résultats (par exemple « Artiste » et
+// « ArtisteVEVO »), la plus présente d'abord.
+function artistChannels(tracks, artist) {
+  const key = norm(artist);
+  const count = new Map();
+  for (const t of tracks) {
+    if (t.channelId && norm(cleanChannel(t.artist)) === key) count.set(t.channelId, (count.get(t.channelId) || 0) + 1);
+  }
+  return [...count].sort((a, b) => b[1] - a[1]).slice(0, 2).map(([id]) => id);
+}
+
+// Tous les titres d'un artiste : la recherche (les plus connus d'abord), puis toutes
+// les vidéos de ses chaînes officielles. Renvoie null si le texte n'est pas un artiste.
+// Les chaînes ne coûtent pas de recherche ; en cas d'échec, on garde la recherche.
+async function artistSearch(artist, found) {
+  const channels = artistChannels(found, artist);
+  if (!channels.length) return null;
+  const uploads = await Promise.allSettled(channels.map(YT.channelTracks));
+  return artistTracks([...found, ...uploads.flatMap((r) => (r.status === 'fulfilled' ? r.value : []))], artist);
+}
+
+// Sans doublons (même titre du même artiste, clip ou paroles), ni extraits très
+// courts ou longues compilations.
+function uniqueSongs(tracks) {
+  const seen = new Set();
+  return tracks.filter((t) => {
+    const key = `${norm(mainArtist(t))}|${norm(splitTitle(t).title)}`;
+    if (t.duration < 60 || t.duration > 900 || seen.has(t.id) || seen.has(key)) return false;
+    seen.add(t.id);
+    seen.add(key);
+    return true;
+  });
+}
+
+// « Plus de résultats » : les 50 suivants, seulement quand on appuie (1 recherche).
+async function loadMore() {
+  const { search } = view;
+  if (!search.next || !search.more || search.moreLoading) return;
+  search.moreLoading = true;
+  renderSearch();
+  try {
+    const page = await YT.searchPage(search.more.text, { music: search.more.music, pageToken: search.next });
+    if (view.search !== search) return; // une autre recherche a commencé
+    const all = uniqueSongs([...Store.getTracks(search.ids), ...page.tracks]);
+    const fresh = all.filter((t) => !search.ids.includes(t.id));
+    Store.remember(fresh);
+    search.ids = all.map((t) => t.id);
+    search.next = page.next;
+    if (!fresh.length) showToast(page.next ? 'Rien de nouveau sur cette page : réessaie' : 'Plus d’autres résultats');
+  } catch (err) {
+    showToast(err.message);
+  }
+  search.moreLoading = false;
+  if (view.search === search) renderSearch();
+}
+
 function submitSearch() {
   const text = $('searchInput').value.trim();
   if (!text) return;
@@ -480,7 +544,13 @@ function submitSearch() {
     openEngine();
     showToast('Ajoute ta clé YouTube, ou colle un lien YouTube');
   } else {
-    runSearch(text, () => YT.searchMusic(text));
+    // Juste un nom d'artiste : tous ses titres.
+    runSearch(text, async () => {
+      const page = await YT.searchPage(text, { music: false });
+      const more = { text, music: false };
+      const artist = await artistSearch(text, page.tracks);
+      return { tracks: artist || uniqueSongs(page.tracks), next: page.next, more };
+    });
   }
 }
 
@@ -797,6 +867,7 @@ const actions = {
   },
 
   submitSearch,
+  loadMore,
   clearSearch() {
     $('searchInput').value = '';
     renderSearch();
@@ -851,7 +922,10 @@ const actions = {
     $('searchInput').value = '';
     view.genre = { label: artist, query: `artiste:${artist}`, artist: true };
     actions.switchTab({ tab: 'search' });
-    runSearch(view.genre.query, async () => artistTracks(await YT.searchMusic(artist), artist));
+    runSearch(view.genre.query, async () => {
+      const found = await YT.searchMusic(artist);
+      return (await artistSearch(artist, found)) || artistTracks(found, artist);
+    });
   },
   playResults() { listenTo(visibleSearchIds(), undefined, 'Aucun titre à écouter'); },
 

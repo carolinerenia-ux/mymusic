@@ -24,7 +24,7 @@ export function cleanTitle(title) {
   return clean || title;
 }
 
-function cleanChannel(channel) {
+export function cleanChannel(channel) {
   const name = channel.replace(/ - Topic$/, '').trim();
   const vevo = name.match(/^(.+?)\s*vevo$/i);
   if (vevo) return /\s/.test(vevo[1]) ? vevo[1] : vevo[1].replace(/([a-zà-ÿ])([A-Z])/g, '$1 $2');
