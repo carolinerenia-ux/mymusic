@@ -129,25 +129,33 @@ export async function fetchTracks(ids) {
   return tracks;
 }
 
-export function searchMusic(query) {
-  return cached(`s5:${query.trim().toLowerCase()}`, async () => {
+// Une page de 50 résultats : { tracks, next } (next = page suivante, ou '').
+// music = false : sans le filtre de catégorie « Musique », car beaucoup de clips
+// sont classés ailleurs (recherches tapées). Mon Flow et les genres le gardent.
+export function searchPage(query, { music = true, pageToken = '' } = {}) {
+  const q = query.trim().toLowerCase();
+  return cached(`s6:${music ? 'm' : 'a'}:${pageToken}:${q}`, async () => {
     const data = await call('search', {
       part: 'snippet',
       type: 'video',
-      videoCategoryId: '10', // Musique
+      ...(music && { videoCategoryId: '10' }), // Musique
       videoEmbeddable: 'true', // lisible dans MyMusic
       videoSyndicated: 'true',
       regionCode: 'FR',
       maxResults: '50', // le maximum, pour la même recherche comptée
+      ...(pageToken && { pageToken }),
       q: query
     });
     countSearch();
+    const next = data.nextPageToken || '';
     const ids = data.items.map((item) => item.id.videoId).filter(isVideoId);
-    if (!ids.length) return [];
+    if (!ids.length) return { tracks: [], next };
     const byId = new Map((await fetchTracks(ids)).map((t) => [t.id, t]));
-    return ids.map((id) => byId.get(id)).filter((t) => t && !t.topic);
+    return { tracks: ids.map((id) => byId.get(id)).filter((t) => t && !t.topic), next };
   });
 }
+
+export const searchMusic = (query) => searchPage(query).then((page) => page.tracks);
 
 // Toutes les vidéos publiées par une chaîne (sa playlist « uploads »), les plus récentes
 // d'abord. N'utilise pas le quota de recherche : 2 unités par tranche de 50 titres.
