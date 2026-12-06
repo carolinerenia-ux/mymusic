@@ -8,7 +8,7 @@ import { Fullscreen } from './fullscreen.js';
 import { Discover } from './discover.js';
 import { Cloud } from './cloud.js';
 import { GENRES } from './genres.js';
-import { mainArtist, norm, splitTitle } from './titles.js';
+import { cleanChannel, mainArtist, norm, splitTitle } from './titles.js';
 import * as YT from './youtube-api.js';
 
 const RECO_COUNT = 20;
@@ -466,6 +466,27 @@ function artistTracks(tracks, artist) {
   });
 }
 
+// Chaînes officielles de l'artiste parmi les résultats (par exemple « Artiste » et
+// « ArtisteVEVO »), la plus présente d'abord.
+function artistChannels(tracks, artist) {
+  const key = norm(artist);
+  const count = new Map();
+  for (const t of tracks) {
+    if (t.channelId && norm(cleanChannel(t.artist)) === key) count.set(t.channelId, (count.get(t.channelId) || 0) + 1);
+  }
+  return [...count].sort((a, b) => b[1] - a[1]).slice(0, 2).map(([id]) => id);
+}
+
+// Tous les titres d'un artiste : la recherche (les plus connus d'abord), puis toutes
+// les vidéos de ses chaînes officielles. Renvoie null si le texte n'est pas un artiste.
+// Les chaînes ne coûtent pas de recherche ; en cas d'échec, on garde la recherche.
+async function artistSearch(artist, found) {
+  const channels = artistChannels(found, artist);
+  if (!channels.length) return null;
+  const uploads = await Promise.allSettled(channels.map(YT.channelTracks));
+  return artistTracks([...found, ...uploads.flatMap((r) => (r.status === 'fulfilled' ? r.value : []))], artist);
+}
+
 function submitSearch() {
   const text = $('searchInput').value.trim();
   if (!text) return;
@@ -480,7 +501,11 @@ function submitSearch() {
     openEngine();
     showToast('Ajoute ta clé YouTube, ou colle un lien YouTube');
   } else {
-    runSearch(text, () => YT.searchMusic(text));
+    // Juste un nom d'artiste : tous ses titres.
+    runSearch(text, async () => {
+      const found = await YT.searchMusic(text);
+      return (await artistSearch(text, found)) || found;
+    });
   }
 }
 
@@ -851,7 +876,10 @@ const actions = {
     $('searchInput').value = '';
     view.genre = { label: artist, query: `artiste:${artist}`, artist: true };
     actions.switchTab({ tab: 'search' });
-    runSearch(view.genre.query, async () => artistTracks(await YT.searchMusic(artist), artist));
+    runSearch(view.genre.query, async () => {
+      const found = await YT.searchMusic(artist);
+      return (await artistSearch(artist, found)) || artistTracks(found, artist);
+    });
   },
   playResults() { listenTo(visibleSearchIds(), undefined, 'Aucun titre à écouter'); },
 

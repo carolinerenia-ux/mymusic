@@ -109,6 +109,8 @@ function toTrack(item) {
     title: item.snippet.title,
     artist: item.snippet.channelTitle.replace(/ - Topic$/, ''),
     topic: isTopic(item.snippet.channelTitle),
+    channelId: item.snippet.channelId || '',
+    embeddable: item.status ? item.status.embeddable !== false && item.status.privacyStatus === 'public' : true,
     cover: (thumbs.maxres || thumbs.medium || thumbs.high || thumbs.default || {}).url || '',
     duration: parseDuration(item.contentDetails?.duration),
     fetchedAt: Date.now()
@@ -119,7 +121,7 @@ export async function fetchTracks(ids) {
   const tracks = [];
   for (let i = 0; i < ids.length; i += 50) {
     const data = await call('videos', {
-      part: 'snippet,contentDetails',
+      part: 'snippet,contentDetails,status', // même coût : 1 unité pour 50 titres
       id: ids.slice(i, i + 50).join(',')
     });
     tracks.push(...data.items.map(toTrack));
@@ -128,7 +130,7 @@ export async function fetchTracks(ids) {
 }
 
 export function searchMusic(query) {
-  return cached(`s4:${query.trim().toLowerCase()}`, async () => {
+  return cached(`s5:${query.trim().toLowerCase()}`, async () => {
     const data = await call('search', {
       part: 'snippet',
       type: 'video',
@@ -144,6 +146,29 @@ export function searchMusic(query) {
     if (!ids.length) return [];
     const byId = new Map((await fetchTracks(ids)).map((t) => [t.id, t]));
     return ids.map((id) => byId.get(id)).filter((t) => t && !t.topic);
+  });
+}
+
+// Toutes les vidéos publiées par une chaîne (sa playlist « uploads »), les plus récentes
+// d'abord. N'utilise pas le quota de recherche : 2 unités par tranche de 50 titres.
+const CHANNEL_MAX = 300;
+export function channelTracks(channelId) {
+  if (!/^UC[\w-]{22}$/.test(channelId)) return Promise.resolve([]);
+  return cached(`u1:${channelId}`, async () => {
+    const ids = [];
+    let pageToken = '';
+    do {
+      const data = await call('playlistItems', {
+        part: 'contentDetails',
+        playlistId: `UU${channelId.slice(2)}`,
+        maxResults: '50',
+        ...(pageToken && { pageToken })
+      });
+      ids.push(...(data.items || []).map((item) => item.contentDetails?.videoId).filter(isVideoId));
+      pageToken = data.nextPageToken || '';
+    } while (pageToken && ids.length < CHANNEL_MAX);
+    if (!ids.length) return [];
+    return (await fetchTracks(ids)).filter((t) => t.embeddable && !t.topic);
   });
 }
 
