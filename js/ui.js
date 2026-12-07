@@ -182,15 +182,7 @@ const coverCards = (tracks, context) => tracks.map((track) => ({ track, state: p
 
 const chip = (label, active, attrs) => `<button ${attrs} class="shrink-0 px-3 py-1.5 rounded-full text-xs font-semibold transition ${active ? 'bg-[#A238FF] text-white' : 'bg-white/[0.08] text-white/75 hover:bg-white/[0.14]'}">${esc(label)}</button>`;
 
-// Pays proposés pour les tendances (classement YouTube des clips les plus populaires).
-const TREND_REGIONS = [
-  { code: 'FR', label: 'France' },
-  { code: 'US', label: 'États-Unis' },
-  { code: 'GB', label: 'Royaume-Uni' },
-  { code: 'NG', label: 'Nigeria' }
-];
-
-// Artistes en vogue : les plus présents dans les tendances du pays choisi.
+// Artistes en vogue : les plus présents dans les tendances.
 function trendingArtists(tracks) {
   const count = new Map();
   for (const t of tracks) {
@@ -202,8 +194,6 @@ function trendingArtists(tracks) {
 
 function renderTrending() {
   const { trending } = view;
-  $('trendingRegions').innerHTML = TREND_REGIONS.map((r) => chip(r.label, r.code === trending.region,
-    `data-action="selectTrending" data-region="${r.code}"`)).join('');
   const tracks = Store.getTracks(trending.ids);
   $('trendingArtists').innerHTML = trendingArtists(tracks).map((name) => chip(name, false,
     `data-action="openArtist" data-artist="${esc(name)}"`)).join('');
@@ -213,7 +203,8 @@ function renderTrending() {
       || (YT.getKey() ? 'Pas de tendances pour l’instant.' : 'Ajoute ta clé YouTube pour voir les tendances.'))}</p>`;
 }
 
-// Tendances : 1 unité de quota par pays et par jour, pas de recherche.
+// Tendances en France (classement YouTube des clips les plus populaires) :
+// 1 unité de quota par jour, pas de recherche.
 async function loadTrending(region = view.trending.region) {
   view.trending = { region, ids: [], loading: true, error: '' };
   renderTrending();
@@ -1003,7 +994,6 @@ const actions = {
       return { tracks: uniqueSongs(page.tracks), next: page.next, more: { text: g.query, ...options } };
     });
   },
-  selectTrending({ region }) { loadTrending(region); },
   playTrending() { listenTo(view.trending.ids, undefined, 'Pas encore de tendances'); },
   resetGenre() {
     const { back } = view;
