@@ -1,6 +1,6 @@
 // Mon Flow : 10 % de coups de cœur et 90 % de découvertes.
 // Coups de cœur -> artistes similaires (Wikidata + ListenBrainz, gratuits et
-// sans clé) -> titres YouTube. Ils reçoivent seulement le nom ou l'identifiant de l'artiste.
+// sans clé), ceux qui partagent un genre (Wikidata) en premier -> titres YouTube. Ils reçoivent seulement le nom ou l'identifiant de l'artiste.
 // Les découvertes sont gardées en réserve pour économiser les recherches YouTube.
 
 import { Store } from './store.js';
@@ -28,7 +28,7 @@ const LOVED_MAX = 100;        // artistes « J'aime » (pouce en haut), les plus
 const DAY = 24 * 60 * 60 * 1000;
 const POOL_TIME = 7 * DAY;
 const SIMILAR_TIME = 30 * DAY;
-const SIMILAR_KEY = 'mm_similar';
+const SIMILAR_KEY = 'mm_similar2'; // { artiste: { at, genres, artists: [{ name, genres }] } }
 const ALGORITHM = 'session_based_days_7500_session_300_contribution_5_threshold_10_limit_100_filter_True_skip_30';
 
 const ownerKey = () => `mm_flow_${Store.owner || 'local'}`;
@@ -146,9 +146,12 @@ async function getJSON(url) {
 const wikidata = (params) => getJSON(`https://www.wikidata.org/w/api.php?${
   new URLSearchParams({ ...params, format: 'json', origin: '*' })}`);
 
-// Identifiant musical de l'artiste (propriété P434 de Wikidata).
+const MBID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+const qid = (value) => (/^Q\d+$/.test(value) ? value : null);
+
+// Identifiant musical de l'artiste (propriété P434 de Wikidata) et ses genres (P136).
 // En cas d'homonymes, on garde celui qui a le plus de pages et de sites associés.
-async function findArtistId(name) {
+async function findArtist(name) {
   const search = await wikidata({
     action: 'query',
     list: 'search',
@@ -168,27 +171,56 @@ async function findArtistId(name) {
     .filter((e) => Object.values(e.labels || {}).some((label) => norm(label.value) === norm(name)))
     .sort((a, b) => links(b) - links(a));
   const id = best?.claims?.P434?.[0]?.mainsnak?.datavalue?.value;
-  return /^[0-9a-f-]{36}$/.test(id) ? id : null;
+  if (!MBID.test(id)) return null;
+  const genres = (best.claims.P136 || []).map((c) => qid(c?.mainsnak?.datavalue?.value?.id)).filter(Boolean);
+  return { id, genres };
 }
 
+// Genres Wikidata de plusieurs artistes, en une seule demande : { identifiant: [genres] }.
+// En cas d'échec, aucun genre : le Flow fonctionne alors comme sans cette information.
+async function genresOf(mbids) {
+  const ids = mbids.filter((id) => MBID.test(id));
+  if (!ids.length) return {};
+  const query = `SELECT ?mbid ?genre WHERE { VALUES ?mbid { ${ids.map((id) => `"${id}"`).join(' ')} } ?a wdt:P434 ?mbid ; wdt:P136 ?genre . }`;
+  try {
+    const data = await getJSON(`https://query.wikidata.org/sparql?${new URLSearchParams({ query, format: 'json' })}`);
+    const out = {};
+    for (const row of data.results?.bindings || []) {
+      const genre = qid(String(row.genre?.value || '').split('/').pop());
+      if (genre) (out[row.mbid.value] ||= []).push(genre);
+    }
+    return out;
+  } catch {
+    return {};
+  }
+}
+
+// Artistes similaires et genres : { genres, artists: [{ name, genres }] }, gardés 30 jours.
+const NONE = { genres: [], artists: [] };
 async function similarArtists(name) {
   const key = norm(name);
   const cache = read(SIMILAR_KEY, {});
-  if (cache[key] && Date.now() - cache[key].at < SIMILAR_TIME) return cache[key].names;
+  if (cache[key] && Date.now() - cache[key].at < SIMILAR_TIME) return cache[key];
   try {
-    const id = await findArtistId(name);
-    if (!id) return [];
-    const artists = await getJSON(
-      `https://labs.api.listenbrainz.org/similar-artists/json?artist_mbids=${id}&algorithm=${ALGORITHM}`
+    const artist = await findArtist(name);
+    if (!artist) return NONE;
+    const list = await getJSON(
+      `https://labs.api.listenbrainz.org/similar-artists/json?artist_mbids=${artist.id}&algorithm=${ALGORITHM}`
     );
-    const names = artists.map((a) => a?.name)
-      .filter((n) => typeof n === 'string' && norm(n) && norm(n) !== key).slice(0, 25);
-    const entries = Object.entries({ ...read(SIMILAR_KEY, {}), [key]: { at: Date.now(), names } })
+    const found = (Array.isArray(list) ? list : [])
+      .filter((a) => typeof a?.name === 'string' && norm(a.name) && norm(a.name) !== key).slice(0, 25);
+    const genres = await genresOf(found.map((a) => a.artist_mbid));
+    const result = {
+      at: Date.now(),
+      genres: artist.genres,
+      artists: found.map((a) => ({ name: a.name, genres: genres[a.artist_mbid] || [] }))
+    };
+    const entries = Object.entries({ ...read(SIMILAR_KEY, {}), [key]: result })
       .sort((a, b) => b[1].at - a[1].at).slice(0, 100);
     write(SIMILAR_KEY, Object.fromEntries(entries));
-    return names;
+    return result;
   } catch {
-    return [];
+    return NONE;
   }
 }
 
@@ -206,9 +238,19 @@ async function chooseSearches(favorites, data) {
   const loved = shuffled(lovedNames(data)).find((n) => !used.has(norm(n)) && !isBlocked(data, n));
   if (loved) add(loved);
 
-  for (const seed of favorites.slice(0, SEEDS)) {
-    const similar = shuffled((await similarArtists(seed))
-      .filter((n) => !known.has(norm(n)) && !isBlocked(data, n)));
+  const seeds = favorites.slice(0, SEEDS);
+  const results = [];
+  for (const seed of seeds) results.push(await similarArtists(seed));
+  // Genres de tes artistes : les artistes similaires qui en partagent un passent d'abord,
+  // puis ceux dont on ne connaît pas le genre, puis les autres.
+  const mine = new Set(results.flatMap((r) => r.genres));
+  const rank = (a) => (!mine.size || !a.genres.length ? 1 : a.genres.some((g) => mine.has(g)) ? 2 : 0);
+
+  for (const [i, seed] of seeds.entries()) {
+    const similar = shuffled(results[i].artists)
+      .sort((a, b) => rank(b) - rank(a))
+      .map((a) => a.name)
+      .filter((n) => !known.has(norm(n)) && !isBlocked(data, n));
     // Pas d'artiste similaire : d'autres titres de l'artiste préféré.
     if (!similar.length) add(seed);
     // D'abord les artistes pas encore utilisés.
