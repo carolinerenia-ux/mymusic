@@ -7,7 +7,8 @@ import { Keys } from './key-store.js';
 const API = 'https://www.googleapis.com/youtube/v3/';
 const CACHE_STORAGE = 'mm_yt_cache';
 const COUNT_STORAGE = 'mm_yt_count';
-const CACHE_TIME = 24 * 60 * 60 * 1000;
+const DAY = 24 * 60 * 60 * 1000;
+const CACHE_TIME = DAY;
 const CACHE_MAX = 80; // assez pour tous les genres et les autres recherches
 const TIMEOUT = 8000;
 
@@ -110,6 +111,7 @@ function toTrack(item) {
     artist: item.snippet.channelTitle.replace(/ - Topic$/, ''),
     topic: isTopic(item.snippet.channelTitle),
     channelId: item.snippet.channelId || '',
+    views: Number(item.statistics?.viewCount) || 0,
     embeddable: item.status ? item.status.embeddable !== false && item.status.privacyStatus === 'public' : true,
     cover: (thumbs.maxres || thumbs.medium || thumbs.high || thumbs.default || {}).url || '',
     duration: parseDuration(item.contentDetails?.duration),
@@ -121,7 +123,7 @@ export async function fetchTracks(ids) {
   const tracks = [];
   for (let i = 0; i < ids.length; i += 50) {
     const data = await call('videos', {
-      part: 'snippet,contentDetails,status', // même coût : 1 unité pour 50 titres
+      part: 'snippet,contentDetails,status,statistics', // même coût : 1 unité pour 50 titres
       id: ids.slice(i, i + 50).join(',')
     });
     tracks.push(...data.items.map(toTrack));
@@ -132,9 +134,11 @@ export async function fetchTracks(ids) {
 // Une page de 50 résultats : { tracks, next } (next = page suivante, ou '').
 // music = false : sans le filtre de catégorie « Musique », car beaucoup de clips
 // sont classés ailleurs (recherches tapées). Mon Flow et les genres le gardent.
-export function searchPage(query, { music = true, pageToken = '' } = {}) {
+// recent = true : nouveautés, les plus vues parmi celles sorties depuis 30 jours.
+export function searchPage(query, { music = true, pageToken = '', recent = false } = {}) {
   const q = query.trim().toLowerCase();
-  return cached(`s6:${music ? 'm' : 'a'}:${pageToken}:${q}`, async () => {
+  const since = recent ? new Date(Date.now() - 30 * DAY).toISOString().slice(0, 10) : '';
+  return cached(`s7:${music ? 'm' : 'a'}:${since}:${pageToken}:${q}`, async () => {
     const data = await call('search', {
       part: 'snippet',
       type: 'video',
@@ -144,6 +148,7 @@ export function searchPage(query, { music = true, pageToken = '' } = {}) {
       regionCode: 'FR',
       maxResults: '50', // le maximum, pour la même recherche comptée
       ...(pageToken && { pageToken }),
+      ...(recent && { order: 'viewCount', publishedAfter: `${since}T00:00:00Z` }),
       q: query
     });
     countSearch();
@@ -180,15 +185,16 @@ export function channelTracks(channelId) {
   });
 }
 
-// N'utilise pas le quota de recherche.
-export function trendingMusic() {
-  return cached('trending3', async () => {
+// Clips musicaux les plus populaires du moment dans un pays.
+// N'utilise pas le quota de recherche (1 unité).
+export function trendingMusic(region = 'FR') {
+  return cached(`t1:${region}`, async () => {
     const data = await call('videos', {
-      part: 'snippet,contentDetails,status',
+      part: 'snippet,contentDetails,status,statistics',
       chart: 'mostPopular',
       videoCategoryId: '10',
-      regionCode: 'FR',
-      maxResults: '25'
+      regionCode: region,
+      maxResults: '50'
     });
     return data.items.filter((item) => item.status?.embeddable !== false)
       .map(toTrack).filter((t) => !t.topic);
