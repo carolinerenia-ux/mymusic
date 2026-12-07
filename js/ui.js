@@ -138,6 +138,7 @@ function trackRow(track, context, playlistId = null) {
           <p class="text-sm font-bold ${current ? 'text-[#D49BFF]' : 'text-white'} leading-snug break-words">${esc(title)}</p>
           <div class="flex items-center gap-1.5 mt-0.5">
             <span class="text-[10px] px-1.5 py-0.2 rounded bg-white/10 text-white/75 font-medium shrink-0">${track.duration ? formatSeconds(track.duration) : 'YouTube'}</span>
+            ${track.topic ? '<span title="Version audio : YouTube bloque parfois sa lecture ici" class="text-[10px] px-1.5 py-0.2 rounded bg-[#FF2E93]/20 text-[#FF8CC6] font-medium shrink-0">Audio</span>' : ''}
             ${artistButton(track, artist)}
           </div>
         </div>
@@ -534,7 +535,7 @@ function artistTracks(tracks, artist) {
   const titles = new Set();
   const live = (t) => (LIVE.test(t.title) ? 1 : 0);
   const sorted = [...(own.length >= 3 ? own : tracks)]
-    .sort((a, b) => live(a) - live(b) || (b.views || 0) - (a.views || 0));
+    .sort((a, b) => audioLast(a, b) || live(a) - live(b) || (b.views || 0) - (a.views || 0));
   return sorted.filter((t) => {
     const title = norm(splitTitle(t).title);
     if (t.duration < 60 || t.duration > 900 || titles.has(title)) return false;
@@ -549,7 +550,7 @@ function artistChannels(tracks, artist) {
   const key = norm(artist);
   const count = new Map();
   for (const t of tracks) {
-    if (t.channelId && norm(cleanChannel(t.artist)) === key) count.set(t.channelId, (count.get(t.channelId) || 0) + 1);
+    if (t.channelId && !t.topic && norm(cleanChannel(t.artist)) === key) count.set(t.channelId, (count.get(t.channelId) || 0) + 1);
   }
   return [...count].sort((a, b) => b[1] - a[1]).slice(0, 2).map(([id]) => id);
 }
@@ -565,10 +566,12 @@ async function artistSearch(artist, found) {
 }
 
 // Sans doublons (même titre du même artiste, clip ou paroles), ni extraits très
-// courts ou longues compilations.
+// courts ou longues compilations. Versions audio à la fin : gardées seulement s'il
+// n'y a pas d'autre version du morceau.
+const audioLast = (a, b) => (a.topic ? 1 : 0) - (b.topic ? 1 : 0);
 function uniqueSongs(tracks) {
   const seen = new Set();
-  return tracks.filter((t) => {
+  return [...tracks].sort(audioLast).filter((t) => {
     const key = `${norm(mainArtist(t))}|${norm(splitTitle(t).title)}`;
     if (t.duration < 60 || t.duration > 900 || seen.has(t.id) || seen.has(key)) return false;
     seen.add(t.id);
@@ -585,7 +588,7 @@ async function loadMore() {
   renderSearch();
   try {
     const page = await YT.searchPage(search.more.text,
-      { music: search.more.music, recent: Boolean(search.more.recent), pageToken: search.next });
+      { ...search.more, recent: Boolean(search.more.recent), pageToken: search.next });
     if (view.search !== search) return; // une autre recherche a commencé
     const all = uniqueSongs([...Store.getTracks(search.ids), ...page.tracks]);
     const fresh = all.filter((t) => !search.ids.includes(t.id));
@@ -608,7 +611,7 @@ async function titleOnArtistChannel(text, found) {
   const count = new Map();
   for (const t of found) {
     const name = norm(cleanChannel(t.artist));
-    if (t.channelId && name.length >= 3 && name !== query && query.includes(name)) {
+    if (t.channelId && !t.topic && name.length >= 3 && name !== query && query.includes(name)) {
       const entry = count.get(t.channelId) || { name, n: 0 };
       entry.n += 1;
       count.set(t.channelId, entry);
@@ -639,8 +642,8 @@ function submitSearch() {
   } else {
     // Juste un nom d'artiste : tous ses titres.
     runSearch(text, async () => {
-      const page = await YT.searchPage(text, { music: false });
-      const more = { text, music: false };
+      const page = await YT.searchPage(text, { music: false, audio: true });
+      const more = { text, music: false, audio: true };
       const artist = await artistSearch(text, page.tracks);
       const exact = artist ? [] : await titleOnArtistChannel(text, page.tracks);
       return { tracks: artist || uniqueSongs([...exact, ...page.tracks]), next: page.next, more };
@@ -1036,7 +1039,8 @@ const actions = {
     view.genre = { label: artist, query: `artiste:${artist}`, artist: true };
     actions.switchTab({ tab: 'search' });
     runSearch(view.genre.query, async () => {
-      const found = await YT.searchMusic(artist);
+      // Même recherche que si on tape son nom.
+      const found = (await YT.searchPage(artist, { music: false, audio: true })).tracks;
       return (await artistSearch(artist, found)) || artistTracks(found, artist);
     });
   },

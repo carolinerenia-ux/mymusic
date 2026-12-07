@@ -30,6 +30,7 @@ function cleanTrack(t) {
     artist: String(t.artist || 'YouTube'),
     cover,
     duration: Number(t.duration) || 0,
+    topic: t.topic === true, // version audio « Artiste - Topic »
     fetchedAt: Number(t.fetchedAt) || 0
   };
 }

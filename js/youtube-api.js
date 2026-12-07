@@ -135,10 +135,12 @@ export async function fetchTracks(ids) {
 // music = false : sans le filtre de catégorie « Musique », car beaucoup de clips
 // sont classés ailleurs (recherches tapées). Mon Flow et les genres le gardent.
 // recent = true : nouveautés, les plus vues parmi celles sorties depuis 30 jours.
-export function searchPage(query, { music = true, pageToken = '', recent = false } = {}) {
+// audio = true : garde les versions audio « Artiste - Topic » (souvent bloquées hors
+// de youtube.com, mais parfois la seule version du morceau). Recherches tapées seulement.
+export function searchPage(query, { music = true, pageToken = '', recent = false, audio = false } = {}) {
   const q = query.trim().toLowerCase();
   const since = recent ? new Date(Date.now() - 30 * DAY).toISOString().slice(0, 10) : '';
-  return cached(`s7:${music ? 'm' : 'a'}:${since}:${pageToken}:${q}`, async () => {
+  return cached(`s8:${music ? 'm' : 'a'}:${since}:${pageToken}:${q}`, async () => {
     const data = await call('search', {
       part: 'snippet',
       type: 'video',
@@ -156,8 +158,8 @@ export function searchPage(query, { music = true, pageToken = '', recent = false
     const ids = data.items.map((item) => item.id.videoId).filter(isVideoId);
     if (!ids.length) return { tracks: [], next };
     const byId = new Map((await fetchTracks(ids)).map((t) => [t.id, t]));
-    return { tracks: ids.map((id) => byId.get(id)).filter((t) => t && !t.topic), next };
-  });
+    return { tracks: ids.map((id) => byId.get(id)).filter(Boolean), next };
+  }).then((page) => (audio ? page : { ...page, tracks: page.tracks.filter((t) => !t.topic) }));
 }
 
 export const searchMusic = (query) => searchPage(query).then((page) => page.tracks);
