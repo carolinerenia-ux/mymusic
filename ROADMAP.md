@@ -26,7 +26,7 @@
 - [ ] Tester la recherche avec une vraie clé YouTube.
 
 ## Phase 3 : Mon Flow (code terminé)
-- [x] 30 titres à la fois : 30 % de coups de cœur et 70 % de découvertes. Avec moins de 9 coups de cœur, davantage de découvertes.
+- [x] 30 titres à la fois : 10 % de coups de cœur et 90 % de découvertes. Avec moins de 3 coups de cœur, davantage de découvertes.
 - [x] Le Flow s'allonge pendant l'écoute, avec des artistes plus variés.
 - [x] Bouton « Je n'aime pas » : écarte le titre, puis l'artiste au bout de 2 fois.
 - [x] Artistes similaires avec Wikidata et ListenBrainz, gratuits et sans compte.

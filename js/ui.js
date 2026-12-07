@@ -58,6 +58,7 @@ const view = {
   openPlaylist: null,
   pendingTrack: null,
   recommendations: [],
+  trending: { region: 'FR', ids: [], loading: false, error: '' },
   recoStatus: '',
   flowBusy: false,
   flowExtending: false,
@@ -137,6 +138,7 @@ function trackRow(track, context, playlistId = null) {
           <p class="text-sm font-bold ${current ? 'text-[#D49BFF]' : 'text-white'} leading-snug break-words">${esc(title)}</p>
           <div class="flex items-center gap-1.5 mt-0.5">
             <span class="text-[10px] px-1.5 py-0.2 rounded bg-white/10 text-white/75 font-medium shrink-0">${track.duration ? formatSeconds(track.duration) : 'YouTube'}</span>
+            ${track.topic ? '<span title="Version audio : YouTube bloque parfois sa lecture ici" class="text-[10px] px-1.5 py-0.2 rounded bg-[#FF2E93]/20 text-[#FF8CC6] font-medium shrink-0">Audio</span>' : ''}
             ${artistButton(track, artist)}
           </div>
         </div>
@@ -162,11 +164,9 @@ function trackRow(track, context, playlistId = null) {
 const trackList = (ids, context, playlistId) => Store.getTracks(ids)
   .map((t) => trackRow(t, context, playlistId)).join('');
 
-function renderHome() {
-  const recent = Store.getTracks(Store.state.recentIds);
-  $('recentCountLabel').textContent = plural(recent.length);
-  $('recentCarousel').innerHTML = recent.length ? recent.map((track) => ({ track, state: playState(track.id), ...labelsOf(track) })).map(({ track, state, title, artist }) => `
-    <div data-action="playTrack" data-id="${esc(track.id)}" data-context="recent" class="w-32 shrink-0 space-y-2 cursor-pointer group">
+// Pochette carrée avec bouton lecture (Écoutés récemment, Tendances).
+const coverCards = (tracks, context) => tracks.map((track) => ({ track, state: playState(track.id), ...labelsOf(track) })).map(({ track, state, title, artist }) => `
+    <div data-action="playTrack" data-id="${esc(track.id)}" data-context="${context}" class="w-32 shrink-0 space-y-2 cursor-pointer group">
       <div class="relative w-32 h-32 rounded-2xl overflow-hidden shadow-lg border border-white/10">
         <img src="${esc(coverOf(track))}" alt="" loading="lazy" class="w-full h-full object-cover group-hover:scale-105 transition duration-500" />
         <div class="absolute inset-0 bg-gradient-to-t from-black/70 via-transparent to-transparent"></div>
@@ -179,8 +179,60 @@ function renderHome() {
         <p class="text-xs font-bold text-white leading-snug break-words">${esc(title)}</p>
         <p class="text-[11px] text-[#8E8CA3] break-words">${esc(artist)}</p>
       </div>
-    </div>`).join('')
+    </div>`).join('');
+
+const chip = (label, active, attrs) => `<button ${attrs} class="shrink-0 px-3 py-1.5 rounded-full text-xs font-semibold transition ${active ? 'bg-[#A238FF] text-white' : 'bg-white/[0.08] text-white/75 hover:bg-white/[0.14]'}">${esc(label)}</button>`;
+
+// Artistes en vogue : les plus présents dans les tendances.
+function trendingArtists(tracks) {
+  const count = new Map();
+  for (const t of tracks) {
+    const name = mainArtist(t);
+    if (norm(name)) count.set(name, (count.get(name) || 0) + 1);
+  }
+  return [...count].sort((a, b) => b[1] - a[1]).slice(0, 12).map(([name]) => name);
+}
+
+function renderTrending() {
+  const { trending } = view;
+  const tracks = Store.getTracks(trending.ids);
+  $('trendingArtists').innerHTML = trendingArtists(tracks).map((name) => chip(name, false,
+    `data-action="openArtist" data-artist="${esc(name)}"`)).join('');
+  $('trendingArtistsBlock').classList.toggle('hidden', !tracks.length);
+  $('trendingCarousel').innerHTML = tracks.length ? coverCards(tracks, 'trending')
+    : `<p class="text-xs text-[#8E8CA3]">${esc(trending.loading ? 'Chargement…' : trending.error
+      || (YT.getKey() ? 'Pas de tendances pour l’instant.' : 'Ajoute ta clé YouTube pour voir les tendances.'))}</p>`;
+}
+
+// Tendances en France (classement YouTube des clips les plus populaires) :
+// 1 unité de quota par jour, pas de recherche.
+async function loadTrending(region = view.trending.region) {
+  view.trending = { region, ids: [], loading: true, error: '' };
+  renderTrending();
+  if (!YT.getKey()) {
+    view.trending.loading = false;
+    renderTrending();
+    return;
+  }
+  try {
+    const tracks = uniqueSongs(await YT.trendingMusic(region));
+    if (view.trending.region !== region) return;
+    Store.remember(tracks);
+    view.trending.ids = tracks.map((t) => t.id);
+  } catch (err) {
+    if (view.trending.region !== region) return;
+    view.trending.error = err.message;
+  }
+  view.trending.loading = false;
+  renderTrending();
+}
+
+function renderHome() {
+  const recent = Store.getTracks(Store.state.recentIds);
+  $('recentCountLabel').textContent = plural(recent.length);
+  $('recentCarousel').innerHTML = recent.length ? coverCards(recent, 'recent')
     : '<p class="text-xs text-[#8E8CA3]">Lance un morceau pour voir ton historique ici.</p>';
+  renderTrending();
 
   $('recommendationsList').innerHTML = view.recommendations.length
     ? trackList(view.recommendations, 'recommendations')
@@ -231,12 +283,18 @@ function renderSearch() {
   $('searchResultsHeading').textContent = !text ? genre.label
     : submitted ? `Résultats pour "${text}"` : 'Dans ta bibliothèque';
 
+  // Genre : populaires ou nouveautés du mois.
+  const genreTabs = genre && !genre.artist && !text ? `
+    <div class="flex gap-2 pb-1">
+      ${chip('Populaires', !genre.recent, `data-action="selectGenre" data-index="${genre.index}"`)}
+      ${chip('Nouveautés du mois', genre.recent, `data-action="selectGenre" data-index="${genre.index}" data-recent="1"`)}
+    </div>` : '';
   const list = $('searchResultsList');
   if (submitted && (search.loading || search.error)) {
     $('searchResultsCount').textContent = '';
-    list.innerHTML = search.loading
+    list.innerHTML = genreTabs + (search.loading
       ? emptyCard('Recherche en cours…', 'Les titres arrivent de YouTube.')
-      : emptyCard('Recherche impossible', search.error);
+      : emptyCard('Recherche impossible', search.error));
     return;
   }
   const ids = visibleSearchIds();
@@ -246,9 +304,9 @@ function renderSearch() {
     <button data-action="loadMore" ${search.moreLoading ? 'disabled' : ''} class="w-full mt-1 py-3 rounded-2xl bg-white/[0.08] hover:bg-white/[0.14] border border-white/10 text-xs font-bold text-white transition">
       ${search.moreLoading ? 'Chargement…' : 'Plus de résultats <span class="font-medium text-white/55">(1 recherche)</span>'}
     </button>` : '';
-  list.innerHTML = ids.length ? trackList(ids, 'search') + moreButton
+  list.innerHTML = genreTabs + (ids.length ? trackList(ids, 'search') + moreButton
     : submitted ? emptyCard('Aucun résultat', 'Essaie avec un autre titre ou artiste.')
-      : emptyCard('Rien dans ta bibliothèque', 'Appuie sur « Rechercher » pour chercher sur YouTube.');
+      : emptyCard('Rien dans ta bibliothèque', 'Appuie sur « Rechercher » pour chercher sur YouTube.'));
 }
 
 function renderFavorites() {
@@ -333,6 +391,10 @@ function renderPlayer() {
     : { title: 'Choisis un titre', artist: 'Il se lira ici', cover: '', duration: 0 };
   const { title, artist } = labelsOf(track);
   $('fullArtistText').dataset.artist = track.fetchedAt ? mainArtist(track) : '';
+  const loved = Boolean(id && Discover.isLoved(track));
+  $('loveBtn').classList.toggle('text-[#A238FF]', loved);
+  $('loveBtn').classList.toggle('text-white/70', !loved);
+  $('loveBtn').querySelector('svg').classList.toggle('fill-current', loved);
 
   for (const prefix of ['mini', 'full']) {
     $(`${prefix}CoverImg`).src = coverOf(track);
@@ -432,6 +494,7 @@ function idsFor(context, id) {
   if (context === 'favorites') return Store.state.likedIds;
   if (context === 'recent') return Store.state.recentIds;
   if (context === 'recommendations') return view.recommendations;
+  if (context === 'trending') return view.trending.ids;
   if (context === 'search') return visibleSearchIds();
   if (context.startsWith('playlist:')) {
     return Store.getPlaylist(context.slice('playlist:'.length))?.trackIds || [id];
@@ -460,13 +523,20 @@ async function runSearch(query, load) {
   renderSearch();
 }
 
+// Lives, concerts et sessions : après les clips et les versions studio.
+const LIVE = /\b(live|concert|session|tour|festival|unplugged|showcase|en direct|acoustic|acoustique)\b/i;
+
 // Titres de l'artiste, sans doublons ni longues compilations. S'il y en a trop peu
-// à son nom, on garde tous les résultats.
+// à son nom, on garde tous les résultats. Les plus écoutés d'abord, les lives à la fin.
+// Le tri a lieu avant les doublons : on garde la version la plus vue (souvent le clip).
 function artistTracks(tracks, artist) {
   const key = norm(artist);
   const own = tracks.filter((t) => norm(`${splitTitle(t).artist} ${t.artist}`).includes(key));
   const titles = new Set();
-  return (own.length >= 3 ? own : tracks).filter((t) => {
+  const live = (t) => (LIVE.test(t.title) ? 1 : 0);
+  const sorted = [...(own.length >= 3 ? own : tracks)]
+    .sort((a, b) => audioLast(a, b) || live(a) - live(b) || (b.views || 0) - (a.views || 0));
+  return sorted.filter((t) => {
     const title = norm(splitTitle(t).title);
     if (t.duration < 60 || t.duration > 900 || titles.has(title)) return false;
     titles.add(title);
@@ -480,7 +550,7 @@ function artistChannels(tracks, artist) {
   const key = norm(artist);
   const count = new Map();
   for (const t of tracks) {
-    if (t.channelId && norm(cleanChannel(t.artist)) === key) count.set(t.channelId, (count.get(t.channelId) || 0) + 1);
+    if (t.channelId && !t.topic && norm(cleanChannel(t.artist)) === key) count.set(t.channelId, (count.get(t.channelId) || 0) + 1);
   }
   return [...count].sort((a, b) => b[1] - a[1]).slice(0, 2).map(([id]) => id);
 }
@@ -496,10 +566,12 @@ async function artistSearch(artist, found) {
 }
 
 // Sans doublons (même titre du même artiste, clip ou paroles), ni extraits très
-// courts ou longues compilations.
+// courts ou longues compilations. Versions audio à la fin : gardées seulement s'il
+// n'y a pas d'autre version du morceau.
+const audioLast = (a, b) => (a.topic ? 1 : 0) - (b.topic ? 1 : 0);
 function uniqueSongs(tracks) {
   const seen = new Set();
-  return tracks.filter((t) => {
+  return [...tracks].sort(audioLast).filter((t) => {
     const key = `${norm(mainArtist(t))}|${norm(splitTitle(t).title)}`;
     if (t.duration < 60 || t.duration > 900 || seen.has(t.id) || seen.has(key)) return false;
     seen.add(t.id);
@@ -515,7 +587,8 @@ async function loadMore() {
   search.moreLoading = true;
   renderSearch();
   try {
-    const page = await YT.searchPage(search.more.text, { music: search.more.music, pageToken: search.next });
+    const page = await YT.searchPage(search.more.text,
+      { ...search.more, recent: Boolean(search.more.recent), pageToken: search.next });
     if (view.search !== search) return; // une autre recherche a commencé
     const all = uniqueSongs([...Store.getTracks(search.ids), ...page.tracks]);
     const fresh = all.filter((t) => !search.ids.includes(t.id));
@@ -528,6 +601,29 @@ async function loadMore() {
   }
   search.moreLoading = false;
   if (view.search === search) renderSearch();
+}
+
+// « Artiste + titre » : si un résultat vient de la chaîne d'un artiste dont le nom est
+// dans le texte, on cherche aussi le titre parmi toutes ses vidéos (sans recherche
+// en plus). L'API classe parfois mal le clip officiel, que YouTube trouve tout de suite.
+async function titleOnArtistChannel(text, found) {
+  const query = norm(text);
+  const count = new Map();
+  for (const t of found) {
+    const name = norm(cleanChannel(t.artist));
+    if (t.channelId && !t.topic && name.length >= 3 && name !== query && query.includes(name)) {
+      const entry = count.get(t.channelId) || { name, n: 0 };
+      entry.n += 1;
+      count.set(t.channelId, entry);
+    }
+  }
+  const [best] = [...count].sort((a, b) => b[1].n - a[1].n);
+  if (!best) return [];
+  const rest = query.replace(best[1].name, '');
+  if (rest.length < 2) return [];
+  const uploads = await YT.channelTracks(best[0]).catch(() => []);
+  return uploads.filter((t) => norm(t.title).includes(rest))
+    .sort((a, b) => (LIVE.test(a.title) ? 1 : 0) - (LIVE.test(b.title) ? 1 : 0) || b.views - a.views);
 }
 
 function submitSearch() {
@@ -546,10 +642,11 @@ function submitSearch() {
   } else {
     // Juste un nom d'artiste : tous ses titres.
     runSearch(text, async () => {
-      const page = await YT.searchPage(text, { music: false });
-      const more = { text, music: false };
+      const page = await YT.searchPage(text, { music: false, audio: true });
+      const more = { text, music: false, audio: true };
       const artist = await artistSearch(text, page.tracks);
-      return { tracks: artist || uniqueSongs(page.tracks), next: page.next, more };
+      const exact = artist ? [] : await titleOnArtistChannel(text, page.tracks);
+      return { tracks: artist || uniqueSongs([...exact, ...page.tracks]), next: page.next, more };
     });
   }
 }
@@ -695,6 +792,7 @@ function restoreQueue() {
 // Clé reçue du compte, ajoutée ou supprimée.
 function onKeyChanged() {
   renderConnection();
+  loadTrending();
   refreshSavedTracks().finally(loadRecommendations);
 }
 
@@ -862,6 +960,17 @@ const actions = {
     showRecommendations();
     if (Player.active && Player.queue.length > 1) Player.next();
   },
+  // Pouce en haut : plus de titres de cet artiste et d'artistes proches dans le Flow.
+  loveCurrent() {
+    const id = Player.currentId;
+    if (!id) return;
+    const track = Store.getTrack(id);
+    const name = mainArtist(track);
+    const loved = Discover.love(track);
+    showToast(loved ? `Noté : plus de ${name} et d’artistes proches dans ton Flow`
+      : `${name} n’est plus dans tes « J’aime »`);
+    renderPlayer();
+  },
   toggleLikeCurrent() {
     if (Player.currentId) actions.toggleLike({ id: Player.currentId });
   },
@@ -872,16 +981,23 @@ const actions = {
     $('searchInput').value = '';
     renderSearch();
   },
-  selectGenre({ index }) {
+  // recent : nouveautés du mois (les plus vues parmi les sorties depuis 30 jours).
+  selectGenre({ index, recent }) {
     if (!YT.getKey()) {
       openEngine();
       showToast('Ajoute ta clé YouTube pour voir les genres');
       return;
     }
+    const g = GENRES[index];
+    const options = { music: true, recent: Boolean(recent) };
     view.back = null;
-    view.genre = GENRES[index];
-    runSearch(view.genre.query, () => YT.searchMusic(view.genre.query));
+    view.genre = { ...g, index, recent: options.recent, query: options.recent ? `${g.query} #nouveautes` : g.query };
+    runSearch(view.genre.query, async () => {
+      const page = await YT.searchPage(g.query, options);
+      return { tracks: uniqueSongs(page.tracks), next: page.next, more: { text: g.query, ...options } };
+    });
   },
+  playTrending() { listenTo(view.trending.ids, undefined, 'Pas encore de tendances'); },
   resetGenre() {
     const { back } = view;
     view.genre = null;
@@ -923,7 +1039,8 @@ const actions = {
     view.genre = { label: artist, query: `artiste:${artist}`, artist: true };
     actions.switchTab({ tab: 'search' });
     runSearch(view.genre.query, async () => {
-      const found = await YT.searchMusic(artist);
+      // Même recherche que si on tape son nom.
+      const found = (await YT.searchPage(artist, { music: false, audio: true })).tracks;
       return (await artistSearch(artist, found)) || artistTracks(found, artist);
     });
   },
@@ -1112,6 +1229,7 @@ renderAll();
 renderAccount();
 if (lastSession?.recent) showToast('Touche ▶ pour reprendre ta musique');
 refreshSavedTracks().finally(loadRecommendations);
+loadTrending();
 Cloud.start();
 Player.preload();
 
