@@ -1,6 +1,6 @@
 // Format de la bibliothèque et fusion entre appareils (sans accès au navigateur).
 
-export const RECENT_MAX = 15;
+export const RECENT_MAX = 100; // identifiants seulement (synchronisés)
 
 export const isVideoId = (id) => typeof id === 'string' && /^[\w-]{11}$/.test(id);
 
