@@ -11,7 +11,7 @@ import { GENRES } from './genres.js';
 import { cleanChannel, mainArtist, norm, splitTitle } from './titles.js';
 import * as YT from './youtube-api.js';
 
-const RECO_COUNT = 20;
+const RECO_COUNT = 50; // limité par la réserve de découvertes de Mon Flow
 const FLOW_AHEAD = 6; // Mon Flow s'allonge quand il reste ce nombre de titres
 
 const $ = (id) => document.getElementById(id);
